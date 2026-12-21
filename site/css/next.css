@@ -397,3 +397,10 @@ html.tv .recTileBig .tIcon.tv{height:9.8rem}
 .recTileBig span{font-size:.78rem;font-weight:600;color:var(--soft);letter-spacing:.02em}
 html.tv .recTileBig .tIcon.tv{height:8.6rem}html.tv .recTileBig span{font-size:.95rem}
 @media (max-width:700px){.recTileBig .tIcon.tv{height:2.4rem}.recTileBig span{font-size:.85rem}}
+/* v2.9.2: TVs back to full size, name underneath; panel and tile a little taller to fit */
+@media (min-width:701px){
+  html.gv #panel,html.gv .recTileBig,.recTileBig{height:10.4rem}
+}
+.recTileBig{padding:.3rem .4rem .45rem}
+.recTileBig .tIcon.tv{height:8.4rem}
+html.tv .recTileBig .tIcon.tv{height:9.8rem}
