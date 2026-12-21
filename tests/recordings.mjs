@@ -90,9 +90,9 @@ check(await page.locator('#recPlayer.open').count() === 1 && /Series 14/.test(aw
 await page.locator('#recPlayer .pb.close').click(); await page.waitForTimeout(200);
 check(await page.locator('#recPlayer.open').count() === 0 && await page.locator('#libGrid .st').count() === 3, 'Close goes back to the folder');
 const del1 = page.locator('.stWrap', { hasText: 'Episode 1' }).locator('.tileDel');
-check(await page.locator('#libGrid .tileDel').count() === 3, 'each recording tile has its own small 🗑');
+check(await page.locator('#libGrid .tileDel').count() === 3, 'each recording tile has its own Delete');
 await del1.click(); await page.waitForTimeout(300);
-check(await page.locator('#libGrid .st').count() === 2 && /Moved to Deleted/.test(await page.textContent('#toast')) && await page.locator('#recPlayer.open').count() === 0, '🗑 on the tile moves that recording to Deleted (with Undo), without playing it');
+check(await page.locator('#libGrid .st').count() === 2 && /Moved to Deleted/.test(await page.textContent('#toast')) && await page.locator('#recPlayer.open').count() === 0, 'Delete on the tile moves that recording to Deleted (with Undo), without playing it');
 await page.locator('#toast button', { hasText: 'Undo' }).click(); await page.waitForTimeout(300);
 check(await page.locator('#libGrid .st').count() === 3, 'Undo puts it straight back');
 await page.locator('.stWrap', { hasText: 'Episode 1' }).locator('.tileDel').click(); await page.waitForTimeout(300);
@@ -104,7 +104,7 @@ await page.locator('#panel .btn', { hasText: 'Restore' }).click(); await page.wa
 check(await page.evaluate(() => Rec.byStatus('deleted').length) === 0, 'Restore brings it back to Recordings');
 await page.locator('#libChips .chip', { hasText: 'Recorded' }).click(); await page.waitForTimeout(200);
 // Gogglebox has one recording: tap shows it, Delete from the panel
-check(await page.locator('.stWrap', { hasText: 'Gogglebox' }).locator('.tileDel').count() === 1 && await page.locator('.stWrap', { hasText: 'Vera' }).count() === 0, 'a programme with one recording has a 🗑 on its tile (a folder like Vera doesn’t)');
+check(await page.locator('.stWrap', { hasText: 'Gogglebox' }).locator('.tileDel').count() === 1 && await page.locator('.stWrap', { hasText: 'Vera' }).count() === 0, 'a programme with one recording has Delete on its tile (a folder like Vera doesn’t)');
 await page.locator('.stWrap', { hasText: 'Gogglebox' }).locator('.tileDel').click(); await page.waitForTimeout(300);
 const goneId = await page.evaluate(() => Rec.byStatus('deleted')[0].id);
 await page.evaluate(() => { const db = JSON.parse(localStorage.getItem('granary-rec-demo')); db.entries.forEach(e => { if (e.deletedAt) e.deletedAt -= 8 * 864e5; }); localStorage.setItem('granary-rec-demo', JSON.stringify(db)); return Rec.sync(); }); await page.waitForTimeout(200);

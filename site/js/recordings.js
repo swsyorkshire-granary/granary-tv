@@ -158,7 +158,7 @@
       t.onfocus = () => { if (NX.recSel !== it.key) { select(it.key, false); t._selAt = Date.now(); } };
       const one = it.kind === 'ep' ? it.ep : it.kind === 'group' && it.g.eps.length === 1 ? it.g.eps[0] : null;
       if (one) {
-        const w = h('div', 'stWrap'), del = h('button', 'tileDel', '🗑');
+        const w = h('div', 'stWrap'), del = h('button', 'tileDel', 'Delete');
         del.setAttribute('aria-label', 'Delete ' + it.title); del.title = 'Delete – you can restore it for ' + Rec.keepDays + ' days';
         del.onclick = async ev => { ev.stopPropagation(); del.disabled = true; const gt = it.kind === 'ep' ? it.g.title : it.title; await Rec.remove(one.id); U().toast('Moved to Deleted: ' + gt + (one.subtitle ? ' – ' + one.subtitle : ''), 'Undo', () => Rec.restore(one.id)); };
         w.append(t, del); grid.append(w);
