@@ -143,8 +143,9 @@
     const live = isToday && all.find(([, v]) => v.p.start <= now && v.p.end > now);
     if (live) return live[0];
     // another day: the programme on the first channel at the time you're looking at
-    const g = $('nxGrid'), at = g ? (g.scrollLeft / hourW() + 0.25) * 60 : defaultStart() * 60, key = dateKey(dateFor(selected));
-    const there = all.find(([, v]) => { const [a, b] = mins(v.p, key); return a <= at && b > at; });
+    const g = $('nxGrid'), at = g ? g.scrollLeft / hourW() * 60 : defaultStart() * 60, key = dateKey(dateFor(selected));
+    // the first programme that starts on screen (not one half hidden behind the channel badges)
+    const there = all.find(([, v]) => { const [a] = mins(v.p, key); return a >= at - 5; });
     if (there) return there[0];
     const upcoming = all.filter(([, v]) => !isToday || v.p.end > now).sort((a, b) => a[1].p.start - b[1].p.start || channels.indexOf(a[1].ch) - channels.indexOf(b[1].ch));
     return (upcoming[0] || all[0] || [null])[0];
@@ -519,7 +520,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.3.0';
+  NX.version = '2.3.1';
   NX.ui = { h, toast, badgeFor, shade, fmtWhen, fmtT, fmtDay, closeBtn, render: () => render(), renderLibrary: () => renderLibrary(),
     guidePanel: () => { const c = NX.tiles.get(NX.sel); if (c && NX.tab === 'guide') showGuidePanel(c); } };
   // ── Full screen in a TV's own browser (LG webOS etc.): hides the address bar ──
