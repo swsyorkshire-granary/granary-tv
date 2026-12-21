@@ -82,7 +82,6 @@
       const g = groups().find(x => x.key === NX.recFolder);
       if (g) {
         const b = h('button', 'chip recBack', '‹ Back'); b.onclick = () => RecUI.back(); chips.append(b);
-        chips.append(h('span', 'folderName', g.title + ' · ' + (g.eps.length === 1 ? '1 recording' : g.eps.length + ' recordings')));
         return;
       }
     }

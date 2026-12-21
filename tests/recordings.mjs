@@ -81,7 +81,7 @@ check(await page.locator('#libGrid .st', { hasText: 'Vera' }).locator('.sdot').c
 // Vera has 3 recordings: tapping it opens them in place as tiles (a folder)
 await page.locator('#libGrid .st', { hasText: 'Vera' }).click(); await page.waitForTimeout(250);
 check(await page.locator('#recPlayer.open').count() === 0 && await page.locator('#progCard.open').count() === 0, 'tapping Vera doesn’t play or pop up a list');
-check(await page.locator('#libGrid .st').count() === 3 && await page.locator('#libChips .recBack').count() === 1 && /Vera · 3 recordings/.test(await page.textContent('#libChips')), 'it opens in place: one tile per recording, with ‹ Back');
+check(await page.locator('#libGrid .st').count() === 3 && await page.locator('#libChips .recBack').count() === 1 && !/recordings/.test(await page.textContent('#libChips')), 'it opens in place: one tile per recording, with ‹ Back');
 check(/RECORDING/.test(await page.locator('#libGrid .st').first().textContent()) && /Series 14 · Episode 2/.test(await page.locator('#libGrid .st').nth(1).textContent()), 'tiles show tonight’s (recording now) and each episode');
 const ep2 = page.locator('#libGrid .st', { hasText: 'Episode 2' });
 check(await page.locator('#panel .acts button').count() === 0, 'no Play / Delete buttons up in the panel');
