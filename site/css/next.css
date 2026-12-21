@@ -446,3 +446,6 @@ html.tv .tileDel{display:none}
 .tile .rlab{font-weight:700;color:#b91c1c}
 .tile.recd .rlab{color:#991b1b}
 .tile .rlab{display:block}
+
+.tileRestore{background:#f0fdf4;color:#15803d;border-color:#bbf7d0}
+.tileRestore:hover,.tileRestore:focus{background:#16a34a;color:#fff;border-color:#16a34a}

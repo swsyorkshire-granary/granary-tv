@@ -169,6 +169,11 @@
         del.setAttribute('aria-label', 'Delete ' + it.title); del.title = 'Delete – you can restore it for ' + Rec.keepDays + ' days';
         del.onclick = async ev => { ev.stopPropagation(); del.disabled = true; const gt = it.kind === 'ep' ? it.g.title : it.title; await Rec.remove(one.id); U().toast('Moved to Deleted: ' + gt + (one.subtitle ? ' – ' + one.subtitle : ''), 'Undo', () => Rec.restore(one.id)); };
         w.append(t, del); grid.append(w);
+      } else if (it.kind === 'deleted') {
+        const w = h('div', 'stWrap'), rb = h('button', 'tileDel tileRestore', '↩ Restore');
+        rb.setAttribute('aria-label', 'Restore ' + it.title); rb.title = 'Put it back in Recordings';
+        rb.onclick = async ev => { ev.stopPropagation(); rb.disabled = true; await Rec.restore(it.e.id); U().toast('Restored ' + it.title); };
+        w.append(t, rb); grid.append(w);
       } else grid.append(t);
     });
     const shown = [...$id('panel').querySelectorAll('.recPanel')].some(x => x.dataset.k === NX.recSel);
@@ -205,7 +210,8 @@
       const e = it.e, d = Rec.daysLeft(e);
       text.append(h('div', 'meta', 'Deleted · ' + e.channel + ' · ' + fmtWhen(new Date(e.start)) + ' · goes for good in ' + (d <= 1 ? 'a day' : d + ' days') + ' unless you restore it'));
       title.append(h('span', 'tag soon', 'DELETED')); text.append(title, h('p', 'desc', [e.subtitle, e.description].filter(Boolean).join(' – ')));
-      const r = h('button', 'btn p', '↩ Restore to Recordings'); r.onclick = async () => { await Rec.restore(e.id); toast('Restored ' + cleanTitle(e.title)); }; acts.append(r);
+      if (NX.tv) { const r = h('button', 'btn p', '↩ Restore to Recordings'); r.onclick = async () => { await Rec.restore(e.id); toast('Restored ' + cleanTitle(e.title)); }; acts.append(r); }
+      else acts.append(h('div', 'okHint', 'Tap Restore on the tile to put it back'));
     } else if (it.kind === 'entry') {
       const e = it.e;
       text.append(h('div', 'meta', e.channel + ' · ' + fmtWhen(new Date(e.start)) + '–' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (e.status === 'recording' ? ' · recording now' : '')));
