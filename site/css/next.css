@@ -407,3 +407,16 @@ html.tv .recTileBig .tIcon.tv{height:9.8rem}
 /* v2.9.3: both TVs exactly the same size */
 .recTileBig,.recTileBig.toGuide{gap:.1rem;font-size:.9rem}
 .recTileBig .tIcon.tv{flex:none}
+/* v2.9.4: Recordings page panel the same height as the Grid page, so the tile never looks smaller */
+@media (min-width:701px){
+  html:not(.gv) #panel{height:10.4rem;min-height:0;overflow:hidden}
+  html:not(.gv) #panel .infoText.recPanel{display:flex;flex-direction:column;min-height:0;max-height:100%;overflow:hidden}
+  html:not(.gv) #panel .recPanel h1{font-size:1.45rem;margin:.05rem 0 0;line-height:1.15}
+  html:not(.gv) #panel .recPanel .desc{-webkit-line-clamp:2;margin:.2rem 0 0}
+  html:not(.gv) #panel .eps{flex:1;min-height:0;max-height:none;margin-top:.4rem;gap:.3rem}
+  html:not(.gv) #panel .epPlay{padding:.4rem .8rem}
+}
+/* v2.10: episodes in a card */
+.progCard .cardEps{max-height:min(60vh,26rem);margin-top:.6rem}
+html.tv .progCard .cardEps{max-height:60vh}
+@media (min-width:701px){html:not(.gv) #panel{align-items:center}}

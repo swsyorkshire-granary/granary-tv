@@ -18,7 +18,7 @@
     const box = inCard ? card : $id('panel'), inPanel = a && box && box.contains(a);
     const btns = inPanel ? [...box.querySelectorAll('button,a')] : [], idx = btns.indexOf(a);
     if (NX.tab === 'guide') { NX.ui.render(); if (NX.refreshCard) NX.refreshCard(); }
-    else { NX.ui.renderLibrary(); if (inPanel && RecUI.isRecFilter(NX.libFilter)) RecUI.panel(); }
+    else { NX.ui.renderLibrary(); if (inPanel && RecUI.isRecFilter(NX.libFilter)) RecUI.panel(); RecUI.refreshEpisodes(); }
     if (inPanel && idx >= 0) { const nb = [...box.querySelectorAll('button,a')]; const t = nb[Math.min(idx, nb.length - 1)]; if (t) t.focus({ preventScroll: true }); }
   });
 
@@ -126,9 +126,10 @@
       t.append(art, h('b', '', it.title), sm);
       t.onclick = e => {
         // (a mouse click focuses the tile first, which already selected it – that still counts as the first press)
-        if (NX.recSel !== it.key || NX.phone() || (e.detail > 0 && Date.now() - (t._selAt || 0) < 500)) { select(it.key, true); t._selAt = 0; return; }
-        // Pressed again: play (iPad) or move to the panel's buttons (remote)
-        if (it.kind === 'group' && !(NX.tv || e.detail === 0)) { const ep = it.g.eps.find(x => !x.watched) || it.g.eps[0]; RecUI.play(ep); return; }
+        if (NX.phone()) { select(it.key, false); if (it.kind === 'group') RecUI.episodes(it.g); else $id('panel').classList.add('open'); return; }   // phone: straight in
+        if (NX.recSel !== it.key || (e.detail > 0 && Date.now() - (t._selAt || 0) < 500)) { select(it.key, true); t._selAt = 0; return; }
+        // Pressed again: a recorded programme opens its episodes; otherwise play (iPad) or move to the panel's buttons (remote)
+        if (it.kind === 'group') { RecUI.episodes(it.g); return; }
         if (it.kind === 'entry' && it.e.status === 'recording' && !(NX.tv || e.detail === 0)) { RecUI.play(it.e); return; }
         const first = $id('panel').querySelector('.eps .epPlay') || $id('panel').querySelector('.acts button'); if (first) first.focus();
       };
@@ -152,20 +153,8 @@
       text.append(h('div', 'meta', g.eps.length + (g.eps.length === 1 ? ' recording' : ' recordings') + ' · ' + g.channel + (g.unwatched ? ' · ' + g.unwatched + ' not watched' : '')));
       if (g.linked) title.append(h('span', 'tag rec', '●● SERIES LINK'));
       text.append(title);
-      const eps = h('div', 'eps');
-      g.eps.forEach(ep => {
-        const row = h('div', 'ep' + (ep.watched ? ' seen' : ''));
-        const pb = h('button', 'epPlay');
-        pb.append(h('b', '', (ep.status === 'recording' ? '● Recording now – ' : ep.watched ? '✓ ' : '▶ ') + (ep.subtitle || fmtWhen(new Date(ep.start)))),
-          h('small', '', fmtWhen(new Date(ep.start)) + ' · ' + ep.channel + ' · ' + fmtLen(ep.stop - ep.start) + (ep.resumeAt && !ep.watched ? ' · stopped at ' + clock(ep.resumeAt) : '') + (ep.status === 'failed' ? ' · ⚠ recording had a problem' : '')));
-        if (ep.description) pb.title = ep.description;
-        pb.onclick = () => RecUI.play(ep);
-        const del = h('button', 'epDel', '🗑'); del.setAttribute('aria-label', 'Delete ' + (ep.subtitle || 'this recording'));
-        del.title = 'Moves it to Deleted – you can restore it for ' + Rec.keepDays + ' days';
-        del.onclick = async () => { del.disabled = true; await Rec.remove(ep.id); toast('Moved to Deleted: ' + g.title + (ep.subtitle ? ' – ' + ep.subtitle : ''), 'Undo', () => Rec.restore(ep.id)); };
-        row.append(pb, del); eps.append(row);
-      });
-      text.append(eps);
+      const latest = g.eps[0]; text.append(h('p', 'desc', latest.description || ''));
+      acts.append(h('div', 'okHint', NX.tv ? 'Press OK to choose an episode' : 'Tap it again to choose an episode'));
     } else if (it.kind === 'deleted') {
       const e = it.e, d = Rec.daysLeft(e);
       text.append(h('div', 'meta', 'Deleted · ' + e.channel + ' · ' + fmtWhen(new Date(e.start)) + ' · removed for good in ' + (d <= 1 ? 'a day' : d + ' days')));
@@ -194,6 +183,40 @@
       acts.append(s);
     }
     panel.innerHTML = ''; panel.append(closeBtn(), text, acts);
+  };
+
+  // Episodes card (tap a recorded programme again, or OK on the remote)
+  let epsShown = null;
+  RecUI.episodes = function (g) {
+    const { h, toast, fmtWhen } = U(), body = $id('progBody'); epsShown = g.key; body.innerHTML = '';
+    const head = h('div', 'cardHead'), x = h('button', 'close', '✕ Close'); x.onclick = () => RecUI.closeEpisodes();
+    head.append(h('div', 'meta', (g.eps.length === 1 ? '1 recording' : g.eps.length + ' recordings') + ' · ' + g.channel + (g.unwatched ? ' · ' + g.unwatched + ' not watched' : '')), x);
+    const t = h('h1', '', g.title); if (g.linked) t.append(h('span', 'tag rec', '●● SERIES LINK'));
+    const eps = h('div', 'eps cardEps');
+    g.eps.forEach(ep => {
+      const row = h('div', 'ep' + (ep.watched ? ' seen' : ''));
+      const pb = h('button', 'epPlay');
+      pb.append(h('b', '', (ep.status === 'recording' ? '● Recording now – ' : ep.watched ? '✓ ' : '▶ ') + (ep.subtitle || fmtWhen(new Date(ep.start)))),
+        h('small', '', fmtWhen(new Date(ep.start)) + ' · ' + ep.channel + ' · ' + fmtLen(ep.stop - ep.start) + (ep.resumeAt && !ep.watched ? ' · stopped at ' + clock(ep.resumeAt) : '') + (ep.status === 'failed' ? ' · ⚠ recording had a problem' : '')));
+      if (ep.description) pb.title = ep.description;
+      pb.onclick = () => { RecUI.closeEpisodes(true); RecUI.play(ep); };
+      const del = h('button', 'epDel', '🗑'); del.setAttribute('aria-label', 'Delete ' + (ep.subtitle || 'this recording'));
+      del.title = 'Moves it to Deleted – you can restore it for ' + Rec.keepDays + ' days';
+      del.onclick = async () => { del.disabled = true; await Rec.remove(ep.id); toast('Moved to Deleted: ' + g.title + (ep.subtitle ? ' – ' + ep.subtitle : ''), 'Undo', () => Rec.restore(ep.id)); };
+      row.append(pb, del); eps.append(row);
+    });
+    body.append(head, t, eps);
+    $id('progCard').classList.add('open');
+    setTimeout(() => { const f = eps.querySelector('.epPlay') || x; f.focus(); }, 30);
+  };
+  RecUI.closeEpisodes = function (quiet) {
+    $id('progCard').classList.remove('open'); epsShown = null;
+    if (!quiet) { const t = $id('libGrid').querySelector('.st.sel'); if (t) t.focus({ preventScroll: true }); }
+  };
+  // keep an open episodes card up to date (after a delete or restore)
+  RecUI.refreshEpisodes = function () {
+    if (!epsShown || !$id('progCard').classList.contains('open')) return;
+    const g = groups().find(x => x.key === epsShown); if (g) RecUI.episodes(g); else RecUI.closeEpisodes();
   };
 
   // ── Player ──────────────────────────────────────────────────────────

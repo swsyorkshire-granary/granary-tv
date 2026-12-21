@@ -555,7 +555,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.9.3';
+  NX.version = '2.10.0';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
@@ -786,7 +786,7 @@
   // ── Wiring ──────────────────────────────────────────────────
   document.addEventListener('DOMContentLoaded', () => {
     $('recBtn').onclick = () => showTab(NX.tab === 'library' ? 'guide' : 'library');
-    $('progCard').addEventListener('click', e => { if (e.target.id === 'progCard') closeCard(); });
+    $('progCard').addEventListener('click', e => { if (e.target.id === 'progCard') { if (NX.tab === 'library' && window.RecUI) RecUI.closeEpisodes(); else closeCard(); } });
     if (NX.tv) $('classicLink').href = 'classic-tv.html';
     $('nxSettings').onclick = () => { showSkyStatus(); chStatus(NX.chStatus ? NX.chStatus.split(' · ')[0] : 'not checked yet'); $('settingsPanel').classList.add('open'); };
     document.querySelectorAll('.cloudPanel .close').forEach(b => { if (!b.onclick) b.onclick = () => b.closest('.cloudPanel').classList.remove('open'); });
