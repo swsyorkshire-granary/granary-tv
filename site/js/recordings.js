@@ -116,7 +116,7 @@
       return;
     }
     if (!list.some(x => x.key === NX.recSel)) NX.recSel = list[0].key;
-    const wasTile = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('st');
+    const wasTile = document.activeElement && document.activeElement.classList && (document.activeElement.classList.contains('st') || document.activeElement.classList.contains('tileDel'));
     list.forEach(it => {
       const t = h('button', 'st recTile' + (it.key === NX.recSel ? ' sel' : '')); t.dataset.k = it.key;
       const art = h('div', 'art'); art.append(h('span', '', String(it.channel || '').replace(/\s+HD$/i, '')));
@@ -147,16 +147,22 @@
         // (a mouse click focuses the tile first, which already selected it – that still counts as the first press)
         // A programme with several recordings opens like a folder, straight away
         if (it.kind === 'group' && it.g.eps.length > 1 && (!NX.tv || e.detail === 0 || NX.recSel === it.key)) { RecUI.openFolder(it.g); return; }
+        // A recording plays straight away
+        if (it.kind === 'ep') { select(it.key, false); RecUI.play(it.ep); return; }
+        if (it.kind === 'group') { select(it.key, false); RecUI.play(it.g.eps[0]); return; }
         if (NX.phone()) { select(it.key, false); $id('panel').classList.add('open'); return; }
         if (NX.recSel !== it.key || (e.detail > 0 && Date.now() - (t._selAt || 0) < 500)) { select(it.key, true); t._selAt = 0; return; }
-        // Pressed again: play it
-        if (it.kind === 'ep') { RecUI.play(it.ep); return; }
-        if (it.kind === 'group') { RecUI.play(it.g.eps[0]); return; }
         if (it.kind === 'entry' && it.e.status === 'recording' && !(NX.tv || e.detail === 0)) { RecUI.play(it.e); return; }
         const first = $id('panel').querySelector('.eps .epPlay') || $id('panel').querySelector('.acts button'); if (first) first.focus();
       };
       t.onfocus = () => { if (NX.recSel !== it.key) { select(it.key, false); t._selAt = Date.now(); } };
-      grid.append(t);
+      const one = it.kind === 'ep' ? it.ep : it.kind === 'group' && it.g.eps.length === 1 ? it.g.eps[0] : null;
+      if (one) {
+        const w = h('div', 'stWrap'), del = h('button', 'tileDel', '🗑');
+        del.setAttribute('aria-label', 'Delete ' + it.title); del.title = 'Delete – you can restore it for ' + Rec.keepDays + ' days';
+        del.onclick = async ev => { ev.stopPropagation(); del.disabled = true; const gt = it.kind === 'ep' ? it.g.title : it.title; await Rec.remove(one.id); U().toast('Moved to Deleted: ' + gt + (one.subtitle ? ' – ' + one.subtitle : ''), 'Undo', () => Rec.restore(one.id)); };
+        w.append(t, del); grid.append(w);
+      } else grid.append(t);
     });
     const shown = [...$id('panel').querySelectorAll('.recPanel')].some(x => x.dataset.k === NX.recSel);
     if (NX.tab === 'library') { if (!shown || !$id('panel').contains(document.activeElement)) RecUI.panel(); if (wasTile) { const el = grid.querySelector('.st.sel'); if (el) el.focus({ preventScroll: true }); } }
@@ -175,10 +181,12 @@
       text.append(h('div', 'meta', fmtWhen(new Date(ep.start)) + ' · ' + ep.channel + ' · ' + fmtLen(ep.stop - ep.start) + (ep.status === 'recording' ? ' · recording now' : ep.watched ? ' · watched' : '')));
       const t1 = h('h1', '', g.title); if (g.linked) t1.append(h('span', 'tag rec', '●● SERIES LINK')); text.append(t1);
       text.append(h('p', 'desc', [ep.subtitle, ep.description].filter(Boolean).join(' – ')));
-      const pl = h('button', 'btn p', ep.resumeAt && !ep.watched ? '▶ Carry on from ' + clock(ep.resumeAt) : '▶ Play'); pl.onclick = () => RecUI.play(ep);
-      const dl = h('button', 'btn', '🗑 Delete');
-      dl.onclick = async () => { dl.disabled = true; await Rec.remove(ep.id); toast('Moved to Deleted: ' + g.title + (ep.subtitle ? ' – ' + ep.subtitle : ''), 'Undo', () => Rec.restore(ep.id)); };
-      acts.append(pl, dl);
+      acts.append(h('div', 'okHint', (NX.tv ? 'Press OK to play' : 'Tap to play') + (ep.resumeAt && !ep.watched ? ' – carries on from ' + clock(ep.resumeAt) : '')));
+      if (NX.tv) {   // remote: Delete lives up here (a bin on the tile would sit in the way of Left/Right)
+        const dl = h('button', 'btn', '🗑 Delete');
+        dl.onclick = async () => { dl.disabled = true; await Rec.remove(ep.id); toast('Moved to Deleted: ' + g.title + (ep.subtitle ? ' – ' + ep.subtitle : ''), 'Undo', () => Rec.restore(ep.id)); };
+        acts.append(dl);
+      }
     } else if (it.kind === 'group') {
       const g = it.g;
       text.append(h('div', 'meta', g.eps.length + (g.eps.length === 1 ? ' recording' : ' recordings') + ' · ' + g.channel + (g.unwatched ? ' · ' + g.unwatched + ' not watched' : '')));

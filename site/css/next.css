@@ -425,3 +425,10 @@ html.tv .progCard .cardEps{max-height:60vh}
 .folderName{align-self:center;font-weight:700;margin-left:.4rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st.sel{border-color:#8b93a1!important;box-shadow:0 0 0 1px #8b93a1}
 .chip.recBack{background:#6b7280}
+/* v2.12: tap a recording to play; small bin on the tile */
+.stWrap{position:relative;display:grid}
+.stWrap>.st{width:100%;height:100%}
+.tileDel{position:absolute;right:.95rem;bottom:4.1rem;width:2.3rem;height:2.3rem;border-radius:999px;background:#ffffffe6;color:#111;font-size:1rem;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px #0003;z-index:2}
+.tileDel:hover,.tileDel:focus{background:#dc2626;color:#fff;outline:none}
+html.tv .tileDel{width:2.8rem;height:2.8rem;bottom:4.8rem}
+html.tv .tileDel{display:none}

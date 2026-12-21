@@ -84,19 +84,18 @@ check(await page.locator('#recPlayer.open').count() === 0 && await page.locator(
 check(await page.locator('#libGrid .st').count() === 3 && await page.locator('#libChips .recBack').count() === 1 && /Vera · 3 recordings/.test(await page.textContent('#libChips')), 'it opens in place: one tile per recording, with ‹ Back');
 check(/RECORDING/.test(await page.locator('#libGrid .st').first().textContent()) && /Series 14 · Episode 2/.test(await page.locator('#libGrid .st').nth(1).textContent()), 'tiles show tonight’s (recording now) and each episode');
 const ep2 = page.locator('#libGrid .st', { hasText: 'Episode 2' });
-await ep2.click(); await page.waitForTimeout(200);
-check(await page.locator('#recPlayer.open').count() === 0 && /Series 14 · Episode 2/.test(await page.textContent('#panel')) && /Play/.test(await page.textContent('#panel .acts')), 'tapping a recording shows it in the panel with Play and Delete');
+check(await page.locator('#panel .acts button').count() === 0, 'no Play / Delete buttons up in the panel');
 await ep2.click(); await page.waitForTimeout(500);
-check(await page.locator('#recPlayer.open').count() === 1 && /Series 14/.test(await page.textContent('#recPlayer .pSub')), 'tapping it again plays it');
+check(await page.locator('#recPlayer.open').count() === 1 && /Series 14/.test(await page.textContent('#recPlayer .pSub')), 'tapping a recording plays it straight away');
 await page.locator('#recPlayer .pb.close').click(); await page.waitForTimeout(200);
 check(await page.locator('#recPlayer.open').count() === 0 && await page.locator('#libGrid .st').count() === 3, 'Close goes back to the folder');
-await page.locator('#libGrid .st', { hasText: 'Episode 1' }).click(); await page.waitForTimeout(200);
-await page.locator('#panel .btn', { hasText: 'Delete' }).click(); await page.waitForTimeout(300);
-check(await page.locator('#libGrid .st').count() === 2 && /Moved to Deleted/.test(await page.textContent('#toast')), '🗑 Delete moves the recording to Deleted (with Undo)');
+const del1 = page.locator('.stWrap', { hasText: 'Episode 1' }).locator('.tileDel');
+check(await page.locator('#libGrid .tileDel').count() === 3, 'each recording tile has its own small 🗑');
+await del1.click(); await page.waitForTimeout(300);
+check(await page.locator('#libGrid .st').count() === 2 && /Moved to Deleted/.test(await page.textContent('#toast')) && await page.locator('#recPlayer.open').count() === 0, '🗑 on the tile moves that recording to Deleted (with Undo), without playing it');
 await page.locator('#toast button', { hasText: 'Undo' }).click(); await page.waitForTimeout(300);
 check(await page.locator('#libGrid .st').count() === 3, 'Undo puts it straight back');
-await page.locator('#libGrid .st', { hasText: 'Episode 1' }).click(); await page.waitForTimeout(150);
-await page.locator('#panel .btn', { hasText: 'Delete' }).click(); await page.waitForTimeout(300);
+await page.locator('.stWrap', { hasText: 'Episode 1' }).locator('.tileDel').click(); await page.waitForTimeout(300);
 await page.locator('#libChips .recBack').click(); await page.waitForTimeout(200);
 check(await page.locator('#libGrid .st').count() === 5 && await page.locator('#libChips .chip', { hasText: 'Recorded' }).count() === 1, '‹ Back returns to all recordings');
 await page.locator('#libChips .chip', { hasText: 'Deleted' }).click(); await page.waitForTimeout(200);
@@ -105,9 +104,8 @@ await page.locator('#panel .btn', { hasText: 'Restore' }).click(); await page.wa
 check(await page.evaluate(() => Rec.byStatus('deleted').length) === 0, 'Restore brings it back to Recordings');
 await page.locator('#libChips .chip', { hasText: 'Recorded' }).click(); await page.waitForTimeout(200);
 // Gogglebox has one recording: tap shows it, Delete from the panel
-await page.locator('#libGrid .st', { hasText: 'Gogglebox' }).click(); await page.waitForTimeout(200);
-check(await page.locator('#libChips .recBack').count() === 0 && /Play/.test(await page.textContent('#panel .acts')), 'a programme with one recording just shows it, with Play');
-await page.locator('#panel .btn', { hasText: 'Delete' }).click(); await page.waitForTimeout(300);
+check(await page.locator('.stWrap', { hasText: 'Gogglebox' }).locator('.tileDel').count() === 1 && await page.locator('.stWrap', { hasText: 'Vera' }).count() === 0, 'a programme with one recording has a 🗑 on its tile (a folder like Vera doesn’t)');
+await page.locator('.stWrap', { hasText: 'Gogglebox' }).locator('.tileDel').click(); await page.waitForTimeout(300);
 const goneId = await page.evaluate(() => Rec.byStatus('deleted')[0].id);
 await page.evaluate(() => { const db = JSON.parse(localStorage.getItem('granary-rec-demo')); db.entries.forEach(e => { if (e.deletedAt) e.deletedAt -= 8 * 864e5; }); localStorage.setItem('granary-rec-demo', JSON.stringify(db)); return Rec.sync(); }); await page.waitForTimeout(200);
 check(await page.evaluate(id => !Rec.all().some(e => e.id === id), goneId), 'after 7 days a deleted recording is removed for good');
@@ -138,6 +136,7 @@ await page.evaluate(() => [...document.querySelectorAll('#libGrid .st')].find(t 
 await page.keyboard.press('Enter'); await page.waitForTimeout(200);
 check(await page.locator('#libChips .recBack').count() === 1 && await page.evaluate(() => document.activeElement.classList.contains('st') && /RECORDING|Episode/.test(document.activeElement.textContent)), 'TV: OK on a programme opens its recordings, focus on the first');
 await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100);
+check(await page.locator('#libGrid .tileDel:visible').count() === 0 && /Delete/.test(await page.textContent('#panel .acts')), 'TV: no bins on the tiles; Delete is in the panel above');
 await page.keyboard.press('Enter'); await page.waitForTimeout(500);
 const tvp = await page.evaluate(() => ({ open: !!document.querySelector('#recPlayer.open'), focus: document.activeElement.className }));
 check(tvp.open && /pb/.test(tvp.focus), 'TV: OK on an episode plays it with focus on the controls ' + JSON.stringify(tvp));
