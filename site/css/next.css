@@ -432,3 +432,6 @@ html.tv .progCard .cardEps{max-height:60vh}
 .tileDel:hover,.tileDel:focus{background:#dc2626;color:#fff;outline:none}
 html.tv .tileDel{width:2.8rem;height:2.8rem;bottom:4.8rem}
 html.tv .tileDel{display:none}
+/* v2.12.2: scheduled tiles say whether they're series linked */
+.linkNote{color:var(--soft)}
+.linkNote.on{color:#b91c1c;font-weight:700}

@@ -555,7 +555,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.12.1';
+  NX.version = '2.12.2';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
@@ -817,7 +817,7 @@
     const setHdr = () => document.documentElement.style.setProperty('--hdr', document.querySelector('.top').offsetHeight + 'px');
     setHdr(); addEventListener('resize', setHdr);
     document.documentElement.classList.add('gv');
-    $('recBtn').innerHTML = ICON_REC + '<span>Recordings</span>'; $('recBtn').setAttribute('aria-label', 'Recordings'); $('recBtn').title = 'Recordings';
+    if (NX.tab !== 'library') { $('recBtn').innerHTML = ICON_REC + '<span>Recordings</span>'; $('recBtn').setAttribute('aria-label', 'Recordings'); $('recBtn').title = 'Recordings'; }   // (opening straight onto Recordings already shows the Grid TV)
     addEventListener('scroll', () => { if (document.documentElement.classList.contains('gv') && !NX.phone()) return; const y = scrollY, on = document.body.classList.contains('scrolled'); if (!on && y > 60) document.body.classList.add('scrolled'); else if (on && y < 8) document.body.classList.remove('scrolled'); }, { passive: true });
     let lastPhone = NX.phone();
     addEventListener('resize', () => { const p = NX.phone(); if (p !== lastPhone) { lastPhone = p; keepHour(); NX.weekShown = null; render(); } else sizeRows($('nxGrid')); });

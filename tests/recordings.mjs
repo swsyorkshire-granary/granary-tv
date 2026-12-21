@@ -111,6 +111,8 @@ await page.evaluate(() => { const db = JSON.parse(localStorage.getItem('granary-
 check(await page.evaluate(id => !Rec.all().some(e => e.id === id), goneId), 'after 7 days a deleted recording is removed for good');
 await page.locator('#libChips .chip', { hasText: 'Scheduled' }).click(); await page.waitForTimeout(200);
 check(await page.locator('#libGrid .st').count() === sched, 'Scheduled lists what will record: ' + sched);
+const vt = await page.locator('#libGrid .st', { hasText: 'Vera' }).first().textContent();
+check(/●● Series Link/.test(vt), 'a series-linked scheduled tile says ●● Series Link: ' + vt);
 check((await page.getAttribute('#recBtn', 'aria-label')) === 'Grid', 'on Recordings the big tile is the Grid (TV with a grid in it)');
 const tvSize = () => page.evaluate(() => { const r = document.querySelector('#recBtn svg').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); });
 const gridTv = await tvSize();

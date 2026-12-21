@@ -136,7 +136,9 @@
       } else if (it.kind === 'entry') {
         const e = it.e; art.append(h('em', 'state ' + (e.status === 'recording' ? 'live' : 'soon'), e.status === 'recording' ? '● RECORDING' : fmtWhen(new Date(e.start)).toUpperCase()));
         if (e.series || Rec.isSeries(e.title)) art.append(h('i', 'sdot', '●●'));
-        sm.textContent = e.status === 'recording' ? 'Recording until ' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : e.channel + ' · ' + fmtLen(e.stop - e.start) + (e.series ? ' · series' : '');
+        const linked = !!(e.series || Rec.isSeries(e.title));
+        sm.textContent = e.status === 'recording' ? 'Recording until ' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : e.channel + ' · ' + fmtLen(e.stop - e.start);
+        if (e.status !== 'recording') sm.append(h('span', 'linkNote' + (linked ? ' on' : ''), linked ? ' · ●● Series Link' : ' · ● Just this one'));
       } else {
         const up = Rec.byStatus('scheduled').filter(e => Rec.seriesKey(e.title) === it.s.key).length;
         art.append(h('em', 'state soon', '●● SERIES')); sm.textContent = up ? up + ' showing' + (up === 1 ? '' : 's') + ' set to record' : 'Waiting for the next showing';
@@ -204,7 +206,9 @@
     } else if (it.kind === 'entry') {
       const e = it.e;
       text.append(h('div', 'meta', e.channel + ' · ' + fmtWhen(new Date(e.start)) + '–' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (e.status === 'recording' ? ' · recording now' : '')));
-      if (e.status === 'recording') title.append(h('span', 'tag rec', '● RECORDING')); else title.append(h('span', 'tag soon', 'WILL RECORD'));
+      const linked = !!(e.series || Rec.isSeries(e.title));
+      if (e.status === 'recording') title.append(h('span', 'tag rec', '● RECORDING'));
+      else title.append(h('span', 'tag ' + (linked ? 'rec' : 'soon'), linked ? '●● SERIES LINK' : '● JUST THIS ONE'));
       text.append(title, h('p', 'desc', [e.subtitle, e.description].filter(Boolean).join(' – ')));
       if (e.status === 'recording') { const w = h('button', 'btn p', '▶ Watch from the start'); w.onclick = () => RecUI.play(e); acts.append(w); }
       const c = h('button', 'btn', e.status === 'recording' ? '■ Stop recording' : '✕ Don’t record'); let armed = false;
