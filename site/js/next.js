@@ -501,14 +501,14 @@
 
   // ── Tabs ────────────────────────────────────────────────────
   // Icons for the big tile: a stack of recordings (with the red record dot) and a miniature guide grid.
-  const ICON_REC = '<svg class="tIcon" viewBox="0 0 64 48" aria-hidden="true"><rect x="16" y="3" width="40" height="27" rx="5" fill="none" stroke="currentColor" stroke-opacity=".28" stroke-width="2.5"/>'
-    + '<rect x="11" y="8" width="40" height="27" rx="5" fill="var(--card)" stroke="currentColor" stroke-opacity=".5" stroke-width="2.5"/>'
-    + '<rect x="6" y="14" width="40" height="28" rx="5" fill="var(--card)" stroke="currentColor" stroke-width="2.8"/>'
-    + '<path d="M22 21.5v13l11-6.5z" fill="currentColor"/><circle cx="52" cy="38" r="6.5" fill="#dc2626" stroke="var(--card)" stroke-width="2.5"/></svg>';
-  const ICON_GRID = '<svg class="tIcon" viewBox="0 0 64 48" aria-hidden="true"><rect x="4" y="4" width="56" height="40" rx="6" fill="none" stroke="currentColor" stroke-width="2.8"/>'
-    + '<rect x="10" y="11" width="6" height="6" rx="1.5" fill="currentColor"/><rect x="19" y="11" width="15" height="6" rx="1.5" fill="currentColor" fill-opacity=".45"/><rect x="36" y="11" width="18" height="6" rx="1.5" fill="currentColor" fill-opacity=".45"/>'
-    + '<rect x="10" y="21" width="6" height="6" rx="1.5" fill="currentColor"/><rect x="19" y="21" width="22" height="6" rx="1.5" fill="currentColor" fill-opacity=".45"/><rect x="43" y="21" width="11" height="6" rx="1.5" fill="#dc2626" fill-opacity=".8"/>'
-    + '<rect x="10" y="31" width="6" height="6" rx="1.5" fill="currentColor"/><rect x="19" y="31" width="10" height="6" rx="1.5" fill="currentColor" fill-opacity=".45"/><rect x="31" y="31" width="23" height="6" rx="1.5" fill="currentColor" fill-opacity=".45"/></svg>';
+  // Soft grey line icons (option A), with red only for the record dot / a recording slot.
+  const ICON_REC = '<svg class="tIcon" viewBox="0 0 64 48" aria-hidden="true"><rect x="16" y="4" width="38" height="26" rx="6" fill="none" stroke="#c3c7cf" stroke-width="2"/>'
+    + '<rect x="9" y="12" width="40" height="28" rx="6" fill="var(--card)" stroke="#9aa1ab" stroke-width="2"/>'
+    + '<path d="M25 20v12l10-6z" fill="#9aa1ab"/><circle cx="49" cy="36" r="5" fill="#e24b4a"/></svg>';
+  const ICON_GRID = '<svg class="tIcon" viewBox="0 0 64 48" aria-hidden="true"><rect x="5" y="5" width="54" height="38" rx="6" fill="none" stroke="#9aa1ab" stroke-width="2"/>'
+    + '<rect x="11" y="12" width="5" height="5" rx="1.5" fill="#9aa1ab"/><rect x="19" y="12" width="14" height="5" rx="1.5" fill="#d4d8de"/><rect x="35" y="12" width="18" height="5" rx="1.5" fill="#d4d8de"/>'
+    + '<rect x="11" y="21.5" width="5" height="5" rx="1.5" fill="#9aa1ab"/><rect x="19" y="21.5" width="21" height="5" rx="1.5" fill="#d4d8de"/><rect x="42" y="21.5" width="11" height="5" rx="1.5" fill="#e24b4a" fill-opacity=".75"/>'
+    + '<rect x="11" y="31" width="5" height="5" rx="1.5" fill="#9aa1ab"/><rect x="19" y="31" width="10" height="5" rx="1.5" fill="#d4d8de"/><rect x="31" y="31" width="22" height="5" rx="1.5" fill="#d4d8de"/></svg>';
   NX.ICON_REC = ICON_REC;
   function showTab(tab) {
     NX.tab = tab; $('panel').classList.remove('open');
@@ -560,7 +560,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.7.0';
+  NX.version = '2.7.1';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
