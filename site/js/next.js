@@ -513,7 +513,7 @@
     if (tab === 'guide') { window.scrollTo(0, 0); document.body.classList.remove('scrolled'); }
     $('recBtn').innerHTML = tab === 'library' ? ICON_GRID + '<span>Grid</span>' : ICON_REC + '<span>Recordings</span>'; $('recBtn').setAttribute('aria-label', tab === 'library' ? 'Grid' : 'Recordings'); $('recBtn').title = tab === 'library' ? 'Grid' : 'Recordings'; $('recBtn').classList.toggle('toGuide', tab === 'library');
     if (tab === 'guide') { render(); const c = NX.tiles.get(NX.sel); if (c && (NX.tv || document.documentElement.classList.contains('remoteNav'))) c.el.focus({ preventScroll: true }); }
-    else { NX.libFilter = 'rec'; renderLibrary(); const f = $('libGrid').querySelector('.st.sel') || $('libGrid').querySelector('button'); if (f && (NX.tv || document.documentElement.classList.contains('remoteNav'))) f.focus({ preventScroll: true }); }
+    else { NX.libFilter = 'rec'; NX.recFolder = null; renderLibrary(); const f = $('libGrid').querySelector('.st.sel') || $('libGrid').querySelector('button'); if (f && (NX.tv || document.documentElement.classList.contains('remoteNav'))) f.focus({ preventScroll: true }); }
     try { history.replaceState(null, '', tab === 'library' ? '#library' : location.pathname + location.search); } catch (e) {}
   }
   NX.showTab = showTab;
@@ -555,7 +555,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.10.0';
+  NX.version = '2.11.0';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;

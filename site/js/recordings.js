@@ -78,14 +78,30 @@
   RecUI.chips = function (chips) {
     if (!Rec.enabled) return;
     const { h } = U();
+    if (NX.recFolder && NX.libFilter === 'rec') {           // inside a programme: Back + its name
+      const g = groups().find(x => x.key === NX.recFolder);
+      if (g) {
+        const b = h('button', 'chip recBack', '‹ Back'); b.onclick = () => RecUI.back(); chips.append(b);
+        chips.append(h('span', 'folderName', g.title + ' · ' + (g.eps.length === 1 ? '1 recording' : g.eps.length + ' recordings')));
+        return;
+      }
+    }
     const del = Rec.byStatus('deleted').length;
     [['rec', 'Recorded'], ['recsched', 'Scheduled'], ['recdel', 'Deleted']].forEach(([k, l]) => {
       if (k === 'recdel' && !del && NX.libFilter !== k) return;
-      const c = h('button', 'chip recChip' + (NX.libFilter === k ? ' on' : ''), l); c.onclick = () => { NX.libFilter = k; NX.recSel = null; NX.ui.renderLibrary(); }; chips.append(c);
+      const c = h('button', 'chip recChip' + (NX.libFilter === k ? ' on' : ''), l); c.onclick = () => { NX.libFilter = k; NX.recSel = null; NX.recFolder = null; NX.ui.renderLibrary(); }; chips.append(c);
     });
   };
   function items(f) {
-    if (f === 'rec') return groups().map(g => ({ key: 'g:' + g.key, kind: 'group', g, title: g.title, channel: g.channel }));
+    if (f === 'rec') {
+      const all = groups();
+      if (NX.recFolder) {                                   // inside a programme: one tile per recording
+        const g = all.find(x => x.key === NX.recFolder);
+        if (g) return g.eps.map(ep => ({ key: 'p:' + ep.id, kind: 'ep', ep, g, title: ep.subtitle || ('Recorded ' + U().fmtWhen(new Date(ep.start))), channel: g.channel }));
+        NX.recFolder = null;
+      }
+      return all.map(g => ({ key: 'g:' + g.key, kind: 'group', g, title: g.title, channel: g.channel }));
+    }
     if (f === 'recnow') return Rec.byStatus('recording').sort((a, b) => a.start - b.start).map(e => ({ key: 'e:' + e.id, kind: 'entry', e, title: cleanTitle(e.title), channel: e.channel }));
     if (f === 'recsched') return Rec.byStatus('scheduled').sort((a, b) => a.start - b.start).map(e => ({ key: 'e:' + e.id, kind: 'entry', e, title: cleanTitle(e.title), channel: e.channel }));
     if (f === 'recdel') return Rec.byStatus('deleted').sort((a, b) => b.deletedAt - a.deletedAt).map(e => ({ key: 'd:' + e.id, kind: 'deleted', e, title: cleanTitle(e.title), channel: e.channel }));
@@ -104,7 +120,7 @@
     list.forEach(it => {
       const t = h('button', 'st recTile' + (it.key === NX.recSel ? ' sel' : '')); t.dataset.k = it.key;
       const art = h('div', 'art'); art.append(h('span', '', String(it.channel || '').replace(/\s+HD$/i, '')));
-      const img = artFor(it.title);
+      const img = artFor(it.kind === 'ep' ? it.g.title : it.title);
       if (img) { art.style.backgroundImage = 'url("' + img + '")'; art.classList.add('img'); }
       else { const bd = badgeFor(it.channel); art.classList.add('ph'); art.style.background = 'linear-gradient(135deg,' + bd.col + ',' + shade(bd.col) + ')'; art.append(h('i', 'phBadge', bd.label)); }
       const sm = h('small');
@@ -112,6 +128,9 @@
         const g = it.g; art.append(h('em', 'state ' + (g.recording ? 'live' : g.unwatched ? 'recnew' : 'ready'), g.recording ? '● RECORDING' : g.unwatched ? g.unwatched + ' NEW' : 'WATCHED'));
         if (g.linked) art.append(h('i', 'sdot', '●●'));
         sm.textContent = (g.eps.length === 1 ? '1 recording' : g.eps.length + ' recordings') + ' · latest ' + fmtWhen(new Date(g.newest));
+      } else if (it.kind === 'ep') {
+        const ep = it.ep; art.append(h('em', 'state ' + (ep.status === 'recording' ? 'live' : ep.watched ? 'ready' : 'recnew'), ep.status === 'recording' ? '● RECORDING' : ep.watched ? 'WATCHED' : 'NEW'));
+        sm.textContent = fmtWhen(new Date(ep.start)) + ' · ' + fmtLen(ep.stop - ep.start) + (ep.resumeAt && !ep.watched ? ' · stopped at ' + clock(ep.resumeAt) : '');
       } else if (it.kind === 'deleted') {
         const e = it.e, d = Rec.daysLeft(e); art.append(h('em', 'state soon', 'DELETED'));
         sm.textContent = (e.subtitle ? e.subtitle + ' · ' : '') + 'gone for good in ' + (d <= 1 ? 'a day' : d + ' days');
@@ -126,10 +145,13 @@
       t.append(art, h('b', '', it.title), sm);
       t.onclick = e => {
         // (a mouse click focuses the tile first, which already selected it – that still counts as the first press)
-        if (NX.phone()) { select(it.key, false); if (it.kind === 'group') RecUI.episodes(it.g); else $id('panel').classList.add('open'); return; }   // phone: straight in
+        // A programme with several recordings opens like a folder, straight away
+        if (it.kind === 'group' && it.g.eps.length > 1 && (!NX.tv || e.detail === 0 || NX.recSel === it.key)) { RecUI.openFolder(it.g); return; }
+        if (NX.phone()) { select(it.key, false); $id('panel').classList.add('open'); return; }
         if (NX.recSel !== it.key || (e.detail > 0 && Date.now() - (t._selAt || 0) < 500)) { select(it.key, true); t._selAt = 0; return; }
-        // Pressed again: a recorded programme opens its episodes; otherwise play (iPad) or move to the panel's buttons (remote)
-        if (it.kind === 'group') { RecUI.episodes(it.g); return; }
+        // Pressed again: play it
+        if (it.kind === 'ep') { RecUI.play(it.ep); return; }
+        if (it.kind === 'group') { RecUI.play(it.g.eps[0]); return; }
         if (it.kind === 'entry' && it.e.status === 'recording' && !(NX.tv || e.detail === 0)) { RecUI.play(it.e); return; }
         const first = $id('panel').querySelector('.eps .epPlay') || $id('panel').querySelector('.acts button'); if (first) first.focus();
       };
@@ -148,13 +170,22 @@
     const { h, toast, fmtWhen, closeBtn } = U(), panel = $id('panel'), it = items(NX.libFilter).find(x => x.key === NX.recSel);
     if (!it) { panel.innerHTML = ''; return; }
     const text = h('div', 'infoText recPanel'), acts = h('div', 'acts'), title = h('h1', '', it.title); text.dataset.k = it.key;
-    if (it.kind === 'group') {
+    if (it.kind === 'ep' || (it.kind === 'group' && it.g.eps.length === 1)) {
+      const ep = it.kind === 'ep' ? it.ep : it.g.eps[0], g = it.g;
+      text.append(h('div', 'meta', fmtWhen(new Date(ep.start)) + ' · ' + ep.channel + ' · ' + fmtLen(ep.stop - ep.start) + (ep.status === 'recording' ? ' · recording now' : ep.watched ? ' · watched' : '')));
+      const t1 = h('h1', '', g.title); if (g.linked) t1.append(h('span', 'tag rec', '●● SERIES LINK')); text.append(t1);
+      text.append(h('p', 'desc', [ep.subtitle, ep.description].filter(Boolean).join(' – ')));
+      const pl = h('button', 'btn p', ep.resumeAt && !ep.watched ? '▶ Carry on from ' + clock(ep.resumeAt) : '▶ Play'); pl.onclick = () => RecUI.play(ep);
+      const dl = h('button', 'btn', '🗑 Delete');
+      dl.onclick = async () => { dl.disabled = true; await Rec.remove(ep.id); toast('Moved to Deleted: ' + g.title + (ep.subtitle ? ' – ' + ep.subtitle : ''), 'Undo', () => Rec.restore(ep.id)); };
+      acts.append(pl, dl);
+    } else if (it.kind === 'group') {
       const g = it.g;
       text.append(h('div', 'meta', g.eps.length + (g.eps.length === 1 ? ' recording' : ' recordings') + ' · ' + g.channel + (g.unwatched ? ' · ' + g.unwatched + ' not watched' : '')));
       if (g.linked) title.append(h('span', 'tag rec', '●● SERIES LINK'));
       text.append(title);
       const latest = g.eps[0]; text.append(h('p', 'desc', latest.description || ''));
-      acts.append(h('div', 'okHint', NX.tv ? 'Press OK to choose an episode' : 'Tap it again to choose an episode'));
+      acts.append(h('div', 'okHint', NX.tv ? 'Press OK to see its recordings' : ''));
     } else if (it.kind === 'deleted') {
       const e = it.e, d = Rec.daysLeft(e);
       text.append(h('div', 'meta', 'Deleted · ' + e.channel + ' · ' + fmtWhen(new Date(e.start)) + ' · removed for good in ' + (d <= 1 ? 'a day' : d + ' days')));
@@ -185,6 +216,18 @@
     panel.innerHTML = ''; panel.append(closeBtn(), text, acts);
   };
 
+  // Folders: a programme with several recordings opens in place, one tile per recording
+  RecUI.openFolder = function (g) {
+    NX.recFolder = g.key; NX.recSel = 'p:' + g.eps[0].id; NX.recFolderFrom = 'g:' + g.key;
+    NX.ui.renderLibrary();
+    const f = $id('libGrid').querySelector('.st'); if (f && (NX.tv || document.documentElement.classList.contains('remoteNav'))) f.focus({ preventScroll: true });
+  };
+  RecUI.back = function () {
+    if (!window.NX || NX.tab !== 'library' || !NX.recFolder) return false;
+    NX.recFolder = null; NX.recSel = NX.recFolderFrom || null; NX.ui.renderLibrary();
+    const t = $id('libGrid').querySelector('.st.sel'); if (t && (NX.tv || document.documentElement.classList.contains('remoteNav'))) t.focus({ preventScroll: true });
+    return true;
+  };
   // Episodes card (tap a recorded programme again, or OK on the remote)
   let epsShown = null;
   RecUI.episodes = function (g) {

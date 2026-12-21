@@ -420,3 +420,8 @@ html.tv .recTileBig .tIcon.tv{height:9.8rem}
 .progCard .cardEps{max-height:min(60vh,26rem);margin-top:.6rem}
 html.tv .progCard .cardEps{max-height:60vh}
 @media (min-width:701px){html:not(.gv) #panel{align-items:center}}
+/* v2.11: recordings folders */
+.chip.recBack{background:var(--ink);color:#fff}
+.folderName{align-self:center;font-weight:700;margin-left:.4rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st.sel{border-color:#8b93a1!important;box-shadow:0 0 0 1px #8b93a1}
+.chip.recBack{background:#6b7280}

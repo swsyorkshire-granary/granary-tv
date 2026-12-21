@@ -225,7 +225,7 @@
   window.granaryBack = function () {
     if (closeReminder()) return true;
     const layer = topLayer();
-    if (layer === document.body) return false;
+    if (layer === document.body) return !!(window.RecUI && RecUI.back && RecUI.back());   // e.g. out of a recordings folder
     const closeBtn = [...layer.querySelectorAll('button')].find(b => /close|✕|cancel/i.test(b.textContent) || b.id === 'close');
     if (closeBtn) closeBtn.click(); else layer.classList.remove('open');
     return true;
