@@ -374,3 +374,9 @@ html.tv .recTileBig .tIcon{width:5rem}html.tv .recTileBig{font-size:1.2rem}
 .recTileBig .tIcon.gridPic{width:5.6rem;border-radius:.5rem}
 html.tv .recTileBig .tIcon.tv{width:5.2rem}html.tv .recTileBig .tIcon.gridPic{width:6.6rem}
 @media (max-width:700px){.recTileBig .tIcon.tv{width:2rem}.recTileBig .tIcon.gridPic{width:2.6rem}}
+/* v2.8.1: tile pictures a little bigger */
+.recTileBig .tIcon.tv{width:5.3rem}
+.recTileBig .tIcon.gridPic{width:6.6rem}
+html.tv .recTileBig .tIcon.tv{width:6.2rem}html.tv .recTileBig .tIcon.gridPic{width:7.8rem}
+.recTileBig{gap:.35rem}
+@media (max-width:700px){.recTileBig .tIcon.tv{width:2.3rem}.recTileBig .tIcon.gridPic{width:3rem}}
