@@ -88,7 +88,7 @@
   function nowHour() { const d = new Date(); return (d - weekStart()) / 36e5; }
   function startHourFor() {
     if (NX.keepAt != null) return NX.keepAt;
-    if (weekOffset === 0) return Math.max(0, nowHour() - 0.5);
+    if (weekOffset === 0) return Math.max(0, Math.floor(nowHour()) - 0.1);   // start of this hour, so what's on now is fully in view
     return selected * 24 + defaultStart();
   }
   NX.goNow = () => { const was = weekOffset; weekOffset = 0; selected = 0; NX.sel = null; NX.keepAt = null; NX.weekShown = null; NX.loadedWeek = 0; renderDays(); if (was !== 0) loadListings(); render(); };
@@ -501,14 +501,9 @@
 
   // ── Tabs ────────────────────────────────────────────────────
   // Icons for the big tile: a stack of recordings (with the red record dot) and a miniature guide grid.
-  // Soft grey line icons (option A), with red only for the record dot / a recording slot.
-  const ICON_REC = '<svg class="tIcon" viewBox="0 0 64 48" aria-hidden="true"><rect x="16" y="4" width="38" height="26" rx="6" fill="none" stroke="#c3c7cf" stroke-width="2"/>'
-    + '<rect x="9" y="12" width="40" height="28" rx="6" fill="var(--card)" stroke="#9aa1ab" stroke-width="2"/>'
-    + '<path d="M25 20v12l10-6z" fill="#9aa1ab"/><circle cx="49" cy="36" r="5" fill="#e24b4a"/></svg>';
-  const ICON_GRID = '<svg class="tIcon" viewBox="0 0 64 48" aria-hidden="true"><rect x="5" y="5" width="54" height="38" rx="6" fill="none" stroke="#9aa1ab" stroke-width="2"/>'
-    + '<rect x="11" y="12" width="5" height="5" rx="1.5" fill="#9aa1ab"/><rect x="19" y="12" width="14" height="5" rx="1.5" fill="#d4d8de"/><rect x="35" y="12" width="18" height="5" rx="1.5" fill="#d4d8de"/>'
-    + '<rect x="11" y="21.5" width="5" height="5" rx="1.5" fill="#9aa1ab"/><rect x="19" y="21.5" width="21" height="5" rx="1.5" fill="#d4d8de"/><rect x="42" y="21.5" width="11" height="5" rx="1.5" fill="#e24b4a" fill-opacity=".75"/>'
-    + '<rect x="11" y="31" width="5" height="5" rx="1.5" fill="#9aa1ab"/><rect x="19" y="31" width="10" height="5" rx="1.5" fill="#d4d8de"/><rect x="31" y="31" width="22" height="5" rx="1.5" fill="#d4d8de"/></svg>';
+  // Tile pictures: the retro TV for Recordings (from Dec 2026 design), a miniature of the real grid for Grid.
+  const ICON_REC = '<svg class="tIcon tv" viewBox="0 0 100 92" aria-hidden="true"> <g stroke="#6f7365" stroke-width="2.6" stroke-linecap="round"><line x1="50" y1="20" x2="36" y2="5"/><line x1="50" y1="20" x2="64" y2="5"/></g> <circle cx="35" cy="4.5" r="3" fill="#6f7365"/><circle cx="65" cy="4.5" r="3" fill="#6f7365"/> <rect x="44" y="16" width="12" height="6" rx="2" fill="#7c8a69"/> <rect x="6" y="21" width="88" height="62" rx="9" fill="#a9c4ad" stroke="#7c8a69" stroke-width="3"/> <rect x="13" y="28" width="58" height="48" rx="12" fill="#425c76"/> <path d="M37 40 L37 64 L56 52 Z" fill="#ffffff"/> <rect x="76" y="29" width="13" height="47" rx="4" fill="#97b3a0"/> <circle cx="82.5" cy="37" r="3.6" fill="none" stroke="#ffffff" stroke-width="1.8"/> <circle cx="82.5" cy="47" r="3.6" fill="none" stroke="#ffffff" stroke-width="1.8"/> <g stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"><line x1="79" y1="57" x2="86" y2="57"/><line x1="79" y1="61" x2="86" y2="61"/><line x1="79" y1="65" x2="86" y2="65"/><line x1="79" y1="69" x2="86" y2="69"/></g> <rect x="16" y="83" width="9" height="6" rx="2" fill="#7c8a69"/><rect x="75" y="83" width="9" height="6" rx="2" fill="#7c8a69"/></svg>';
+  const ICON_GRID = '<img class="tIcon gridPic" src="img/grid-icon.png" alt="">';
   NX.ICON_REC = ICON_REC;
   function showTab(tab) {
     NX.tab = tab; $('panel').classList.remove('open');
@@ -560,7 +555,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.7.1';
+  NX.version = '2.8.0';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;

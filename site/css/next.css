@@ -369,3 +369,8 @@ html.remoteNav .tile:focus{outline:none!important}
 .recTileBig:hover span,.recTileBig:focus span{color:var(--ink)}
 html.tv .recTileBig .tIcon{width:5rem}html.tv .recTileBig{font-size:1.2rem}
 @media (max-width:700px){.recTileBig{background:var(--card);box-shadow:0 6px 20px #0002}.recTileBig .tIcon{width:2rem}}
+/* v2.8: picture tiles */
+.recTileBig .tIcon.tv{width:4.4rem}
+.recTileBig .tIcon.gridPic{width:5.6rem;border-radius:.5rem}
+html.tv .recTileBig .tIcon.tv{width:5.2rem}html.tv .recTileBig .tIcon.gridPic{width:6.6rem}
+@media (max-width:700px){.recTileBig .tIcon.tv{width:2rem}.recTileBig .tIcon.gridPic{width:2.6rem}}

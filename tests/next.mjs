@@ -43,7 +43,7 @@ check(await page.locator('.gr').count() === 5, 'five channel rows');
 check(await page.locator('#nxGrid .hline span').count() === 7 * 24 && await page.locator('#nxGrid .hline span.midnight').count() === 7, 'the whole week is one strip, with the day names at midnight');
 check(await page.locator('#earlier').count() === 0 && await page.locator('.jump').count() === 0, 'no Earlier / Later / Morning buttons');
 const sl = await page.evaluate(() => { const g = document.getElementById('nxGrid'); return g.scrollLeft / parseFloat(getComputedStyle(g).getPropertyValue('--hw')); });
-check(sl > 19.9 && sl < 20.4, 'today opens at just before now (20:40): ' + sl.toFixed(2));
+check(sl > 19.8 && sl <= 20, 'today opens at the start of this hour (now 20:40): ' + sl.toFixed(2));
 check(await page.evaluate(() => { const d = document.getElementById('nxDays').getBoundingClientRect(), g = document.getElementById('nxGrid').getBoundingClientRect(); return d.bottom <= g.top + 2 && g.top - d.bottom < 30; }), 'dates sit just above the grid');
 check(/on now/.test(await page.textContent('#panel .meta')), 'panel starts on a programme on now: ' + await page.textContent('#panel .meta'));
 check(await page.locator('#panel a, #panel .acts').count() === 0, 'info panel has no buttons (no iPlayer / search links)');
