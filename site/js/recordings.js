@@ -147,11 +147,12 @@
         // (a mouse click focuses the tile first, which already selected it – that still counts as the first press)
         // A programme with several recordings opens like a folder, straight away
         if (it.kind === 'group' && it.g.eps.length > 1 && (!NX.tv || e.detail === 0 || NX.recSel === it.key)) { RecUI.openFolder(it.g); return; }
-        // A recording plays straight away
-        if (it.kind === 'ep') { select(it.key, false); RecUI.play(it.ep); return; }
-        if (it.kind === 'group') { select(it.key, false); RecUI.play(it.g.eps[0]); return; }
+        // First tap shows the recording in the panel; tapping it again plays (OK on the remote plays)
+        const firstPress = NX.recSel !== it.key || (e.detail > 0 && Date.now() - (t._selAt || 0) < 500);
+        if (firstPress && !(NX.tv && e.detail === 0)) { select(it.key, !(it.kind === 'ep' || it.kind === 'group')); t._selAt = 0; return; }
+        if (it.kind === 'ep') { RecUI.play(it.ep); return; }
+        if (it.kind === 'group') { RecUI.play(it.g.eps[0]); return; }
         if (NX.phone()) { select(it.key, false); $id('panel').classList.add('open'); return; }
-        if (NX.recSel !== it.key || (e.detail > 0 && Date.now() - (t._selAt || 0) < 500)) { select(it.key, true); t._selAt = 0; return; }
         if (it.kind === 'entry' && it.e.status === 'recording' && !(NX.tv || e.detail === 0)) { RecUI.play(it.e); return; }
         const first = $id('panel').querySelector('.eps .epPlay') || $id('panel').querySelector('.acts button'); if (first) first.focus();
       };
@@ -181,7 +182,7 @@
       text.append(h('div', 'meta', fmtWhen(new Date(ep.start)) + ' · ' + ep.channel + ' · ' + fmtLen(ep.stop - ep.start) + (ep.status === 'recording' ? ' · recording now' : ep.watched ? ' · watched' : '')));
       const t1 = h('h1', '', g.title); if (g.linked) t1.append(h('span', 'tag rec', 'SERIES LINKED')); text.append(t1);
       text.append(h('p', 'desc', [ep.subtitle, ep.description].filter(Boolean).join(' – ')));
-      acts.append(h('div', 'okHint', (NX.tv ? 'Press OK to play' : 'Tap to play') + (ep.resumeAt && !ep.watched ? ' – carries on from ' + clock(ep.resumeAt) : '')));
+      acts.append(h('div', 'okHint', (NX.tv ? 'Press OK to play' : 'Tap it again to play') + (ep.resumeAt && !ep.watched ? ' – carries on from ' + clock(ep.resumeAt) : '')));
       if (NX.tv) {   // remote: Delete lives up here (a bin on the tile would sit in the way of Left/Right)
         const dl = h('button', 'btn', '🗑 Delete');
         dl.onclick = async () => { dl.disabled = true; await Rec.remove(ep.id); toast('Moved to Deleted: ' + g.title + (ep.subtitle ? ' – ' + ep.subtitle : ''), 'Undo', () => Rec.restore(ep.id)); };

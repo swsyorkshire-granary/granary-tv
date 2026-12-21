@@ -85,8 +85,10 @@ check(await page.locator('#libGrid .st').count() === 3 && await page.locator('#l
 check(/RECORDING/.test(await page.locator('#libGrid .st').first().textContent()) && /Series 14 · Episode 2/.test(await page.locator('#libGrid .st').nth(1).textContent()), 'tiles show tonight’s (recording now) and each episode');
 const ep2 = page.locator('#libGrid .st', { hasText: 'Episode 2' });
 check(await page.locator('#panel .acts button').count() === 0, 'no Play / Delete buttons up in the panel');
+await ep2.click(); await page.waitForTimeout(300);
+check(await page.locator('#recPlayer.open').count() === 0 && /Series 14 · Episode 2/.test(await page.textContent('#panel')) && /Tap it again to play/.test(await page.textContent('#panel')), 'tapping a recording first shows it in the panel (doesn’t play)');
 await ep2.click(); await page.waitForTimeout(500);
-check(await page.locator('#recPlayer.open').count() === 1 && /Series 14/.test(await page.textContent('#recPlayer .pSub')), 'tapping a recording plays it straight away');
+check(await page.locator('#recPlayer.open').count() === 1 && /Series 14/.test(await page.textContent('#recPlayer .pSub')), 'tapping it again plays it');
 await page.locator('#recPlayer .pb.close').click(); await page.waitForTimeout(200);
 check(await page.locator('#recPlayer.open').count() === 0 && await page.locator('#libGrid .st').count() === 3, 'Close goes back to the folder');
 const del1 = page.locator('.stWrap', { hasText: 'Episode 1' }).locator('.tileDel');
