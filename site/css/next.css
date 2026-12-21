@@ -346,3 +346,9 @@ html.remoteNav .tile:focus{outline-color:#1e3a8a!important}
 /* v2.5: week-long strip; Grid tile a different colour from Recordings */
 #nxGrid .hline span.midnight{color:var(--ink);font-weight:800;border-left:2px solid var(--ink)}
 .recTileBig.toGuide{background:#0f766e}
+/* v2.6: where you are = an outline, no blue fill */
+.tile.sel{background:var(--tile);color:var(--ink);box-shadow:inset 0 0 0 3px var(--ink)}
+.tile.sel.past{color:var(--faint)}
+.tile.recd.sel{background:#fde0e0;color:#7f1d1d;box-shadow:inset 0 0 0 3px #7f1d1d}
+.tile.recd.sel .rmark{color:#dc2626}
+html.remoteNav .tile:focus{outline:none!important}

@@ -24,6 +24,7 @@ async function open(url, vp, presetChannels) {
   const ctx = await b.newContext({ viewport: vp, hasTouch: vp.width < 800 });
   const page = await ctx.newPage(); page.errs = []; page.on('pageerror', e => page.errs.push(String(e)));
   if (presetChannels) await page.addInitScript(v => { if (!localStorage.getItem('agrid-channel-ids')) localStorage.setItem('agrid-channel-ids', v); }, presetChannels);
+  await page.addInitScript(() => { if (!window.__noSkyFlag) localStorage.setItem('granary-sky-off-v25', '1'); });   // this test is about Sky rows someone has added back
   await page.route('https://awk.epgsky.com/**', r => { skyCalls++; const u = new URL(r.request().url());
     if (skyMode === 'down') return r.fulfill({ status: 500, body: 'error' });
     if (u.pathname.includes('/services/')) return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ services: [{ sid: skyMode === 'renumbered' ? '9999' : '4053', c: '108', t: 'Sky Atlantic HD' }, { sid: '4066', c: '107', t: 'Sky Witness HD' }, { sid: '2201', c: '807', t: 'Sky Witness' }, { sid: '4002', c: '401', t: 'Sky Sports Main Event' }] }) });
@@ -56,7 +57,7 @@ let page = await open('index.html', { width: 1180, height: 820 }, preset);
 const rows = await page.$$eval('.gr .badge', b => b.map(x => x.textContent));
 check(rows.includes('ATL') && rows.includes('WIT'), 'Sky Atlantic and Sky Witness added to the grid: ' + rows.join(','));
 check(await page.locator('.tile', { hasText: 'Atlantic Drama 20' }).count() >= 1 && await page.locator('.tile', { hasText: 'Witness Show 21' }).count() >= 1, 'Sky programmes in the grid');
-const pick = async t => { await page.evaluate(() => NX.closeCard()); await page.evaluate(t => { const el = [...document.querySelectorAll('.tile')].find(x => x.textContent.includes(t)); el.scrollIntoView({ inline: 'center', block: 'nearest' }); }, t); await page.locator('.tile', { hasText: t }).first().click(); };
+const pick = async t => { await page.evaluate(() => NX.closeCard()); await page.evaluate(t => { const el = [...document.querySelectorAll('.tile')].find(x => x.textContent.includes(t)); el.scrollIntoView({ inline: 'center', block: 'nearest' }); }, t); await page.locator('.tile', { hasText: t }).first().click(); await page.waitForTimeout(100); await page.locator('.tile', { hasText: t }).first().click(); };
 await pick('Atlantic Drama 21');
 check(/Sky synopsis 21/.test(await page.textContent('#panel')) && /Open (in )?NOW/.test(await page.textContent('#progCard .cardActs')) && /nowtv\.com/.test(await page.getAttribute('#progCard .cardActs a', 'href')), 'Sky programme: synopsis in the panel, Open NOW in its card: ' + await page.textContent('#progCard .cardActs'));
 await page.waitForTimeout(500);
@@ -116,6 +117,14 @@ skyMode = 'ok';
 { const ctx = await b.newContext({ viewport: { width: 1920, height: 1080 } }); await ctx.addInitScript(() => { window.__launched = []; window.GranaryApp = { isApp: () => true, version: () => '1.9', launch: (u, p) => { window.__launched.push([u, p]); return 'started'; }, open: u => window.__launched.push(['open', u]), openWithTitle: u => window.__launched.push(['owt', u]), launchIntentUri: () => 'started', apps: () => '[]', resolve: () => '' }; }); await ctx.close(); }
 page = await open('tv.html', { width: 1920, height: 1080 }, preset);
 await page.evaluate(() => { window.__launched = []; window.GranaryApp = { isApp: () => true, launch: (u, p) => { window.__launched.push([u, p]); return 'started'; }, open: u => window.__launched.push(['open', u]), openWithTitle: u => window.__launched.push(['owt', u]), launchIntentUri: () => 'started' }; });
-await page.evaluate(() => { const t = [...document.querySelectorAll('.tile')].find(x => /Atlantic Drama 21/.test(x.textContent)); t.click(); }); await page.waitForTimeout(700);
+await page.evaluate(() => { const t = [...document.querySelectorAll('.tile')].find(x => /Atlantic Drama 21/.test(x.textContent)); t.click(); t.click(); }); await page.waitForTimeout(700);
 check(await page.locator('#progCard .nowList').count() === 0 && /Open NOW/.test(await page.textContent('#progCard .cardActs')), 'Fire Stick: NOW buttons open the NOW app with the reminder card (its TV app takes no links)');
+// Dec 2026: Sky / NOW rows come off the grid once (they can be added back in Settings)
+{ const ctx = await b.newContext({ viewport: { width: 1180, height: 820 } }); await ctx.addInitScript(() => { window.__noSkyFlag = true; });
+  const save = b.newContext.bind(b); b.newContext = async () => ctx; page = await open('index.html', { width: 1180, height: 820 }, preset); b.newContext = save;
+  await page.evaluate(() => localStorage.removeItem('granary-sky-off-v25'));
+  await page.reload(); await page.waitForFunction(() => /refreshed|saved/i.test(document.getElementById('status').textContent)); await page.waitForTimeout(500);
+  const rows2 = await page.$$eval('.gr .badge', b => b.map(x => x.textContent));
+  check(!rows2.includes('ATL') && !rows2.includes('WIT') && rows2.length >= 2, 'Sky / NOW rows are taken off the grid: ' + rows2.join(','));
+  await ctx.close(); }
 await b.close(); server.close(); console.log(fail ? fail + ' FAILED' : 'ALL PASSED'); process.exit(fail ? 1 : 0);

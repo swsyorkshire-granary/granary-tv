@@ -50,8 +50,10 @@ check(await page.locator('#panel a, #panel .acts').count() === 0, 'info panel ha
 await page.evaluate(() => { document.getElementById('nxGrid').scrollLeft = 0; });
 await page.evaluate(() => document.getElementById('nxGrid').scrollBy({ left: 300 }));
 await page.locator('.tile', { hasText: 'Coast' }).first().click();
-check((await page.textContent('#panel h1')).startsWith('Coast'), 'tapping a programme shows it in the panel');
-check(await page.locator('#progCard.open').count() === 1 && (await page.textContent('#progCard h1')).startsWith('Coast'), 'and opens its details card');
+check((await page.textContent('#panel h1')).startsWith('Coast') && await page.locator('#progCard.open').count() === 0, 'tapping a programme moves there and shows it in the panel – no card');
+check(await page.evaluate(() => { const t = document.querySelector('.tile.sel'); const cs = getComputedStyle(t); return /Coast/.test(t.textContent) && !/37, 99, 235/.test(cs.backgroundColor) && /inset/.test(cs.boxShadow); }), 'the programme you are on is outlined, not filled blue');
+await page.locator('.tile', { hasText: 'Coast' }).first().click(); await page.waitForTimeout(150);
+check(await page.locator('#progCard.open').count() === 1 && (await page.textContent('#progCard h1')).startsWith('Coast'), 'tapping it again opens its details card');
 check(await page.locator('#progCard .watchLive').count() === 0 && await page.locator('#progCard .primaryProvider').count() === 0, 'no Watch live or streaming links for a later BBC programme');
 await page.locator('#progCard .close').click();
 check(await page.locator('#progCard.open').count() === 0, 'Close shuts the card');
@@ -99,8 +101,8 @@ check(page.errs.length === 0, 'no TV page errors ' + page.errs.join(' | '));
 await page.context().close();
 // ── Phone ──
 page = await open('next.html', { width: 390, height: 844 });
-await page.locator('.tile').nth(6).tap(); await page.waitForTimeout(400);
-check(await page.locator('#progCard.open').count() === 1, 'phone: tapping a programme opens the details card');
+await page.locator('.tile').nth(6).tap(); await page.waitForTimeout(300); await page.locator('.tile').nth(6).tap(); await page.waitForTimeout(400);
+check(await page.locator('#progCard.open').count() === 1, 'phone: tapping a programme twice opens the details card');
 check(page.errs.length === 0, 'no phone page errors ' + page.errs.join(' | '));
 await page.context().close();
 await b.close(); server.close();

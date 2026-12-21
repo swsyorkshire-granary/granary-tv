@@ -10,6 +10,18 @@
     phone: () => matchMedia('(max-width:700px)').matches,
   };
   window.NX = NX;
+  // Sky / NOW channels come off the grid (Dec 2026) – once per device, before the guide reads its list.
+  // They can be added back in ⚙ Settings → Add or remove channels.
+  try {
+    if (!localStorage.getItem('granary-sky-off-v25')) {
+      const st = JSON.parse(localStorage.getItem('agrid-channel-ids') || 'null');
+      if (Array.isArray(st)) {
+        const kept = st.filter(c => !String(c.id).startsWith('sky:'));
+        if (kept.length !== st.length) { localStorage.setItem('agrid-channel-ids', JSON.stringify(kept)); localStorage.setItem('granary-channels-at', String(Date.now())); NX.pushSkyOff = true; }
+      }
+      localStorage.setItem('granary-sky-off-v25', '1'); localStorage.setItem('granary-sky-added', '1');
+    }
+  } catch (e) {}
   if (NX.tv) document.documentElement.classList.add('tv');
   const inApp = () => !!(window.GranaryApp && window.GranaryApp.isApp);
   const fmtT = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -116,8 +128,13 @@
         if (rs) { const m = h('i', 'rmark', rs === 'series' ? '●●' : '●'); s.prepend(m); }
         t.append(s, h('small', '', fmtT(p.start) + '–' + fmtT(p.end)));
         t.title = p.title + ' · ' + fmtT(p.start) + '–' + fmtT(p.end);
-        t.onclick = () => { selectTile(k, true); };
-        t.onfocus = () => { if (NX.sel !== k) selectTile(k, false); };
+        t.onclick = e => {
+          // a mouse click focuses the tile first – that still counts as the first press
+          const firstPress = NX.sel !== k || (e.detail > 0 && Date.now() - (t._selAt || 0) < 500);
+          if (firstPress && !(NX.tv && e.detail === 0)) { selectTile(k, false); t._selAt = 0; return; }
+          selectTile(k, true);
+        };
+        t.onfocus = () => { if (NX.sel !== k) { selectTile(k, false); t._selAt = Date.now(); } };
         NX.tiles.set(k, { p, ch, el: t }); tl.append(t); count++;
       });
       if (!tl.querySelector('.tile') && String(ch.id).startsWith('sky:') && weekOffset < 0)
@@ -280,7 +297,7 @@
     const t = h('h1', '', p.title); recTag(t, p, ch);
     text.append(t, h('p', 'desc', p.description || (p.genre ? p.genre : '')));
     if (onNow) { const bar = h('div', 'bar'), i = h('i'); i.style.width = Math.round((now - p.start) / (p.end - p.start) * 100) + '%'; bar.append(i); text.append(bar); }
-    const hint = h('div', 'okHint', NX.tv ? 'OK for Record and Series Link' : 'Tap for Record and Series Link');
+    const hint = h('div', 'okHint', NX.tv ? 'Press OK for Record and Series Link' : 'Tap it again for Record and Series Link');
     panel.innerHTML = ''; panel.append(text, hint);
   }
   // Details card: Record / Series Link (and Watch live / NOW where that's the only way to see it)
@@ -506,6 +523,7 @@
     const id = currentUser ? currentUser.id : null;
     if (id === lastUser) return; lastUser = id;
     syncChannelsFromAccount();
+    if (NX.pushSkyOff && currentUser) { NX.pushSkyOff = false; setTimeout(pushChannels, 2500); }   // tell your other devices too
     NX.libLoaded = false;
     openLibrary();
   };
@@ -530,7 +548,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.5.0';
+  NX.version = '2.6.0';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;

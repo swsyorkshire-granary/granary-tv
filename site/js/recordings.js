@@ -51,7 +51,13 @@
     s.onclick = async () => {
       s.disabled = true;
       try {
-        if (ser) { await Rec.stopSeries(p.title, true); toast('Series Link cancelled: ' + cleanTitle(p.title) + ' – recordings already made are kept', 'Undo', () => Rec.recordSeries(p, ch)); }
+        if (ser) {
+          // cancel the rest of the series, but keep this showing if it was set to record
+          const keep = e && (e.status === 'scheduled' || e.status === 'recording');
+          await Rec.stopSeries(p.title, true, keep ? e.id : null);
+          if (keep && e.status === 'scheduled') await Rec.record(p, ch);
+          toast('Series Link cancelled: ' + cleanTitle(p.title) + (keep ? ' – this one will still record' : ''), 'Undo', () => Rec.recordSeries(p, ch));
+        }
         else { const n = await Rec.recordSeries(p, ch); toast('●● Series Link set: ' + cleanTitle(p.title) + (n ? ' · ' + (n + 1) + ' showings will record' : '')); }
       } catch (err) { toast('Could not set the series recording: ' + err.message); s.disabled = false; }
     };

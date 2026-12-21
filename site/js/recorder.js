@@ -182,9 +182,10 @@
     async purge(id) { await backend().remove(id); const p = load(POS_KEY, {}); delete p[id]; store(POS_KEY, p); await this.sync(); },
     keepDays: KEEP_DELETED / 864e5,
     daysLeft(e) { return Math.max(0, Math.ceil((e.deletedAt + KEEP_DELETED - Date.now()) / 864e5)); },
-    async stopSeries(title, alsoUpcoming) {
+    async stopSeries(title, alsoUpcoming, keepId) {
       const k = seriesKey(title); await backend().removeSeries(k);
-      if (alsoUpcoming) for (const e of this.byStatus('scheduled').filter(e => seriesKey(e.title) === k)) await backend().remove(e.id);
+      if (alsoUpcoming) for (const e of this.byStatus('scheduled').filter(e => seriesKey(e.title) === k && e.id !== keepId)) await backend().remove(e.id);
+      if (keepId) { const kept = cache.find(e => e.id === keepId); if (kept && kept.series && backend() === demo) { await demo.remove(keepId); } }
       await this.sync();
     },
     source(e) { return backend().source(e); },
