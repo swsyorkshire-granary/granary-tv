@@ -1,4 +1,4 @@
-// New design (next.html): guide panel, add to library, library tab, series toggle, remote navigation, phone sheet.
+// Programme pictures on the Recordings page (TVmaze lookups, UK show preferred, "New:" dropped).
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../site');
@@ -22,6 +22,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
 async function open(url, vp) {
   const ctx = await b.newContext({ viewport: vp, hasTouch: vp.width < 800 });
   const page = await ctx.newPage(); page.errs = []; page.on('pageerror', e => page.errs.push(String(e)));
+  await page.addInitScript(() => { localStorage.setItem('granary-recorder', JSON.stringify('demo')); if (!localStorage.getItem('granary-rec-demo')) { const t = Date.now(); localStorage.setItem('granary-rec-demo', JSON.stringify({ series: [], entries: [ { id: 'a', title: 'Vera', subtitle: '', channel: 'ITV1', start: t - 3 * 864e5, stop: t - 3 * 864e5 + 72e5, state: 'completed' }, { id: 'b', title: 'New: Location, Location, Location', subtitle: '', channel: 'Channel 4', start: t - 2 * 864e5, stop: t - 2 * 864e5 + 36e5, state: 'completed' } ] })); } });
   await page.clock.install({ time: new Date(+t0 + 20 * 36e5 + 40 * 6e4) });
   await page.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ contentType: 'text/javascript', body: stub }));
   await page.route('https://api.tvmaze.com/**', r => { const q = new URL(r.request().url()).searchParams.get('q'); page.tvq = (page.tvq || []).concat(q);
@@ -44,5 +45,6 @@ check((page.tvq || []).includes('Location, Location, Location'), 'looks up the n
 const ups = await page.evaluate(() => window.__ops.filter(o => o.t === 'programme_metadata' && o.op === 'upsert').map(o => [o.row.normalized_title, o.row.match_status, o.row.image_url]));
 check(ups.some(u => u[0] === 'vera' && u[1] === 'matched' && u[2] === 'gb.jpg'), 'Vera retried and matched to the UK show: ' + JSON.stringify(ups));
 check(ups.some(u => u[0] === 'locationlocationlocation' && u[1] === 'matched'), 'Location, Location, Location matched');
+check(await page.evaluate(() => /gb\.jpg/.test([...document.querySelectorAll('#libGrid .st')].find(t => /Vera/.test(t.textContent)).querySelector('.art').style.backgroundImage)), 'Recordings tile shows the Vera picture');
 check(page.errs.length === 0, 'no page errors ' + page.errs.join(' | '));
 await b.close(); server.close(); console.log(fail ? fail + ' FAILED' : 'ALL PASSED'); process.exit(fail ? 1 : 0);

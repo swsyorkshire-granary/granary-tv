@@ -53,6 +53,7 @@ const lg = await open('tv.html', { width: 1920, height: 1080 });
 await lg.evaluate(() => { window.__fs = 0; document.documentElement.requestFullscreen = () => { window.__fs++; return Promise.resolve(); }; });
 await lg.keyboard.press('Enter'); await lg.waitForTimeout(200);
 check(await lg.evaluate(() => window.__fs) === 0, 'non-LG browser: no automatic full screen');
+await lg.evaluate(() => NX.closeCard());   // OK on a programme opens its details card
 await lg.click('#nxSettings');
 check(await lg.isVisible('#fullBtn') && /off/.test(await lg.textContent('#fullBtn')), 'TV Settings shows Full screen toggle: ' + await lg.textContent('#fullBtn'));
 await lg.click('#fullBtn');
@@ -62,7 +63,7 @@ check(!(await ph.isVisible('#fullBtn')), 'phone has no full-screen button');
 await lg.keyboard.press('Escape'); await lg.evaluate(() => document.querySelectorAll('.cloudPanel.open').forEach(p => p.classList.remove('open')));
 const key = (k) => lg.evaluate(k => document.dispatchEvent(new KeyboardEvent('keydown', { keyCode: k, bubbles: true })), k);
 await key(405); await lg.waitForTimeout(300);
-check(await lg.isVisible('#libraryView'), 'Yellow opens the Library');
+check(await lg.isVisible('#libraryView'), 'Yellow opens Recordings');
 await key(406); await lg.waitForTimeout(300);
 check(await lg.isVisible('#guideView'), 'Blue goes back to the Guide');
 await key(403); await lg.waitForTimeout(300);
@@ -72,27 +73,19 @@ check(!(await lg.evaluate(() => $('settingsPanel').classList.contains('open'))),
 await lg.hover('#nowBtn'); await lg.waitForTimeout(100);
 check(await lg.evaluate(() => document.activeElement.id) === 'nowBtn', 'pointer resting on a button focuses it');
 await lg.keyboard.press('ArrowLeft'); await lg.waitForTimeout(150);
-check(['later','windowLabel','earlier'].includes(await lg.evaluate(() => document.activeElement.id)) || await lg.evaluate(() => document.activeElement.closest('.nxBar,#guideView') !== null), 'arrows carry on from where the pointer was: ' + await lg.evaluate(() => document.activeElement.outerHTML.slice(0,80)));
+check(await lg.evaluate(() => document.activeElement.closest('.gbar,#guideView') !== null), 'arrows carry on from where the pointer was: ' + await lg.evaluate(() => document.activeElement.outerHTML.slice(0,80)));
 check(!(await lg.isVisible('#nxKeys')), 'no colour key on non-LG browsers (e.g. Fire Stick)');
 const web = await open('tv.html', { width: 1920, height: 1080 }, false, 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 Chrome/108.0 Safari/537.36 WebAppManager');
 await web.waitForTimeout(800);
 check(await web.isVisible('#nxKeys'), 'LG shows the colour-button key in the top bar');
 await web.click('#nxKeys [data-c=yellow]'); await web.waitForTimeout(300);
-check(await web.isVisible('#libraryView'), 'clicking the yellow key opens Library');
+check(await web.isVisible('#libraryView'), 'clicking the yellow key opens Recordings');
 await web.click('#nxKeys [data-c=blue]'); await web.waitForTimeout(300);
 await web.screenshot({ path: '/tmp/lgkeys.png' });
-// LG: tapping a service link shows the 'search for' card first
+// LG: choosing a programme opens its details card
 await web.evaluate(() => document.querySelectorAll('#nxGrid .tile').forEach(t => { if (/Vera/.test(t.textContent)) t.click(); }));
 await web.waitForTimeout(500);
-const link = await web.$('#panel a.primaryProvider');
-if (link) {
-  const pop = web.context().waitForEvent('page', { timeout: 8000 }).catch(() => null);
-  await link.click(); await web.waitForTimeout(300);
-  const txt = await web.textContent('.appReminderCard').catch(() => '');
-  check(/Search for: Vera/.test(txt) && /choose Yes/.test(txt), 'LG shows what to search for: ' + txt.slice(0, 90));
-  await web.click('.arGo');
-  check(!!(await pop), 'then opens the service link');
-} else check(false, 'no service link found in panel');
+check(await web.locator('#progCard.open').count() === 1, 'LG: choosing a programme opens its details card');
 check(web.errs.length === 0, 'no LG errors ' + web.errs.join('|'));
 check(lg.errs.length === 0, 'no errors ' + lg.errs.join('|'));
 await b.close(); server.close(); console.log(fail ? fail + ' FAILED' : 'ALL PASSED'); process.exit(fail ? 1 : 0);

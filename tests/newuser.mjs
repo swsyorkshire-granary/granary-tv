@@ -38,12 +38,9 @@ async function open(url, vp) {
 // ── A new person on a new device, not signed in ──
 let page = await open('index.html', { width: 1180, height: 820 });
 check(await page.locator('.gr').count() === 5 && await page.locator('.tile').count() > 10, 'guide works before signing in');
-await page.click('#tabLibrary'); await page.waitForTimeout(400);
-check(/Sign in to see your library/.test(await page.textContent('#libGrid')), 'library asks them to sign in');
-await page.locator('#libGrid button', { hasText: 'Sign in' }).click();
+await page.click('#recBtn'); await page.waitForTimeout(400);
+check(/recorder isn’t set up yet/.test(await page.textContent('#libGrid')) && await page.locator('#libGrid button', { hasText: 'Try the demo' }).count() === 1, 'Recordings works without signing in and offers the demo');
+await page.click('#nxSettings'); await page.locator('#signInBtn').click();
 check(await page.locator('#authPanel.open').isVisible() && /New to Granary TV/.test(await page.textContent('#authPanel')), 'sign-in panel explains how to create an account');
-await page.locator('#authPanel .close').click(); await page.click('#tabGuide'); await page.locator('.tile').nth(3).click();
-await page.locator('#panel button', { hasText: 'Library' }).click(); await page.waitForTimeout(300);
-check(await page.locator('#authPanel.open').count() === 1, '＋ Library asks a signed-out person to sign in');
 check(page.errs.length === 0, 'no page errors ' + page.errs.join(' | '));
 await b.close(); server.close(); console.log(fail ? fail + ' FAILED' : 'ALL PASSED'); process.exit(fail ? 1 : 0);

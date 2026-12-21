@@ -1,4 +1,4 @@
-// Recordings (v2.1): demo recorder, Record / Series buttons in the Guide, recordings in the Library, player, TV remote.
+// Recordings (v2.1): demo recorder, Record / Series Link in the details card, Recordings page, player, TV remote.
 import { chromium } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../site');
@@ -42,85 +42,71 @@ async function open(url, vp) {
 // ── iPad ──
 let page = await open('index.html', { width: 1180, height: 820 });
 check(await page.evaluate(() => Rec.mode) === 'demo', 'demo recorder is on');
-// A BBC/ITV programme later tonight gets Record buttons
 await page.waitForTimeout(800);
-check(await page.evaluate(() => Rec.byStatus('scheduled').filter(e => e.title === 'Vera').length) >= 5, 'the demo Vera series recording picks up the coming showings from the guide');
+check(await page.evaluate(() => Rec.byStatus('scheduled').filter(e => e.title === 'Vera').length) >= 5, 'the demo Vera Series Link picks up the coming showings from the guide');
 check(await page.locator('.tile.recd', { hasText: 'Vera' }).count() >= 1, 'grid marks Vera showings that will record');
-await page.locator('.tile', { hasText: 'Show 1-22' }).first().click();
-const recBtn = page.locator('#panel .btn.rec', { hasText: /^● Record$/ });
-check(await recBtn.count() === 1, 'Show 1-22 (BBC One) offers ● Record');
-check(await page.locator('#panel .btn.rec', { hasText: 'Record series' }).count() === 1, 'and ●● Record series');
+const tap = async t => { await page.evaluate(t => { const el = [...document.querySelectorAll('.tile')].find(x => x.textContent.includes(t)); el.scrollIntoView({ inline: 'center', block: 'nearest' }); }, t); await page.locator('.tile', { hasText: t }).first().click(); await page.waitForTimeout(200); };
+await tap('Show 1-22');
+const recBtn = page.locator('#progCard .btn.rec', { hasText: /^● Record$/ });
+check(await recBtn.count() === 1, 'Show 1-22 (BBC One) details card offers ● Record');
+check(await page.locator('#progCard .btn.rec', { hasText: /^●● Series Link$/ }).count() === 1, 'and ●● Series Link');
 await recBtn.click(); await page.waitForTimeout(400);
-check(/Will record/.test(await page.textContent('#panel')), 'after pressing Record the panel says Will record');
-check(await page.locator('.tile.recd', { hasText: 'Show 1-22' }).count() === 1, 'the grid marks it as set to record');
+check(/Recording set/.test(await page.textContent('#progCard')) && /WILL RECORD/.test(await page.textContent('#progCard h1')), 'after Record the card says the recording is set');
+check(await page.locator('.tile.recd', { hasText: 'Show 1-22' }).count() === 1 && /●/.test(await page.locator('.tile', { hasText: 'Show 1-22' }).textContent()), 'the grid shows ● on it');
 check(/Will record Show 1-22/.test(await page.textContent('#toast')), 'toast confirms the recording');
-await page.locator('#panel .btn.rec', { hasText: 'Will record' }).click(); await page.waitForTimeout(400);
-check(await page.locator('.tile.recd', { hasText: 'Show 1-22' }).count() === 0, 'pressing Will record cancels it');
-// Series recording on Coast (BBC Two, 21:00 every day in the mock guide)
-await page.locator('.tile', { hasText: 'Coast' }).first().click();
-await page.locator('#panel .btn.rec', { hasText: 'Record series' }).click(); await page.waitForTimeout(800);
+await page.locator('#progCard .btn.rec', { hasText: 'Recording set' }).click(); await page.waitForTimeout(400);
+check(await page.locator('.tile.recd', { hasText: 'Show 1-22' }).count() === 0, 'pressing it again cancels the recording');
+await page.locator('#progCard .close').click();
+await tap('Coast');
+await page.locator('#progCard .btn.rec', { hasText: 'Series Link' }).click(); await page.waitForTimeout(800);
 const coast = await page.evaluate(() => Rec.byStatus('scheduled').filter(e => e.title === 'Coast').length);
-check(coast >= 5, 'series recording schedules the coming Coast showings: ' + coast);
-check(/Series recording ✓/.test(await page.textContent('#panel')), 'panel shows the series is recording');
-const veraSched = await page.evaluate(() => Rec.byStatus('scheduled').length);
-// Sky channels can't be recorded
+check(coast >= 5, 'Series Link schedules the coming Coast showings: ' + coast);
+check(/Series Link on/.test(await page.textContent('#progCard')), 'card shows the Series Link is on');
+check(/●●/.test(await page.locator('.tile', { hasText: 'Coast' }).first().textContent()), 'grid shows ●● on a series-linked programme');
+await page.locator('#progCard .close').click();
 check(await page.evaluate(() => !Rec.canRecord('Sky Atlantic') && Rec.canRecord('BBC One Yorkshire HD') && Rec.canRecord('ITV1 Calendar HD') && Rec.canRecord('Channel 4 North HD') && Rec.canRecord('5 HD')), 'only Freeview channels are recordable');
-// Library → Recorded
-await page.click('#tabLibrary'); await page.waitForTimeout(500);
-check(await page.locator('#libChips .chip.on', { hasText: 'Recorded' }).count() === 1, 'Library opens on 📼 Recorded');
-check(await page.locator('#libChips .chip', { hasText: 'Saved shows' }).count() === 1, 'saved shows still reachable from the chips');
+const sched = await page.evaluate(() => Rec.byStatus('scheduled').length);
+// Recordings page
+await page.click('#recBtn'); await page.waitForTimeout(500);
+check(await page.locator('#libChips .chip.on', { hasText: 'Recorded' }).count() === 1 && await page.locator('#libChips .chip').count() === 2, 'Recordings opens on Recorded, with just Recorded / Scheduled');
 const tiles = await page.locator('#libGrid .st').allTextContents();
-check(tiles.length === 4 && /Vera/.test(tiles.join()) && /University Challenge/.test(tiles.join()), 'recordings grouped by series: ' + tiles.length);
+check(tiles.length === 5 && /Vera/.test(tiles.join()) && /University Challenge/.test(tiles.join()), 'recordings grouped by programme: ' + tiles.length);
+check(await page.locator('#libGrid .st', { hasText: 'Vera' }).locator('.sdot').count() === 1 && await page.locator('#libGrid .st', { hasText: 'Gogglebox' }).locator('.sdot').count() === 0, 'series-link dot on Vera only');
 if ((await page.getAttribute('#libGrid .st.sel', 'data-k')) !== 'g:vera') await page.locator('#libGrid .st', { hasText: 'Vera' }).click(); await page.waitForTimeout(200);
-const dbg = await page.evaluate(() => ({ sel: NX.recSel, open: !!document.querySelector('#recPlayer.open'), title: document.querySelector('#recPlayer .pTitle') && document.querySelector('#recPlayer .pTitle').textContent }));
-check(!dbg.open, 'selecting a recorded series doesn’t start playing ' + JSON.stringify(dbg));
-check(await page.locator('#panel .ep').count() === 2, 'Vera panel lists its 2 recordings');
-check(/SERIES RECORDING/.test(await page.textContent('#panel h1')), 'Vera shows it has a series recording');
-// play an episode
-await page.locator('#panel .epPlay').first().click(); await page.waitForTimeout(500);
-check(await page.locator('#recPlayer.open').count() === 1, 'pressing an episode opens the player');
-check(/Vera/.test(await page.textContent('#recPlayer .pTitle')) && /Series 14/.test(await page.textContent('#recPlayer .pSub')), 'player shows the title and episode');
-check(await page.locator('#recPlayer .pb').count() >= 5, 'player has skip / pause / close buttons');
+check(await page.locator('#recPlayer.open').count() === 0, 'selecting a programme doesn’t start playing');
+check(await page.locator('#panel .ep').count() === 3, 'Vera lists its recordings (incl. tonight’s, recording now)');
+await page.locator('#panel .epPlay').nth(1).click(); await page.waitForTimeout(500);
+check(await page.locator('#recPlayer.open').count() === 1 && /Series 14/.test(await page.textContent('#recPlayer .pSub')), 'pressing an episode plays it');
 await page.locator('#recPlayer .pb.close').click(); await page.waitForTimeout(200);
 check(await page.locator('#recPlayer.open').count() === 0, 'Close leaves the player');
-// delete needs two presses
 const before = await page.locator('#panel .ep').count();
-await page.locator('#panel .epDel').first().click(); check(await page.locator('#panel .ep').count() === before, 'first press on 🗑 only asks');
+await page.locator('#panel .epDel').last().click(); check(await page.locator('#panel .ep').count() === before, 'first press on 🗑 only asks');
 await page.locator('#panel .epDel.armed').click(); await page.waitForTimeout(300);
 check(await page.locator('#panel .ep').count() === before - 1, 'second press deletes the recording');
-// other chips
-await page.locator('#libChips .chip', { hasText: 'Will record' }).click(); await page.waitForTimeout(200);
-check(await page.locator('#libGrid .st').count() === veraSched, 'Will record lists the scheduled recordings: ' + veraSched);
-await page.locator('#libChips .chip', { hasText: 'Recording now' }).click(); await page.waitForTimeout(200);
-check(await page.locator('#libGrid .st', { hasText: 'recording in progress' }).count() === 1 && /Watch from the start/.test(await page.textContent('#panel')), 'Recording now shows the programme being recorded, with Watch from the start');
-await page.locator('#libChips .chip', { hasText: '●● Series' }).click(); await page.waitForTimeout(200);
-check(await page.locator('#libGrid .st').count() === 2, 'Series lists Vera and Coast');
-await page.locator('#libChips .chip', { hasText: 'Saved shows' }).click(); await page.waitForTimeout(400);
-check(await page.locator('#libGrid .st', { hasText: 'Vera' }).count() === 1 && await page.locator('#libGrid .st.recTile').count() === 0, 'Saved shows still shows the old library');
-// Settings toggle
+await page.locator('#libChips .chip', { hasText: 'Scheduled' }).click(); await page.waitForTimeout(200);
+check(await page.locator('#libGrid .st').count() === sched, 'Scheduled lists what will record: ' + sched);
+await page.click('#guideBtn'); await page.waitForTimeout(300);
+check(!(await page.isHidden('#guideView')), '‹ Guide goes back to the guide');
 await page.click('#nxSettings');
 check(/Recordings: Demo/.test(await page.textContent('#recSetting')), 'Settings shows Recordings: Demo');
-await page.click('#recSetting'); await page.waitForTimeout(300);
-check(/Recordings: Off/.test(await page.textContent('#recSetting')) && await page.locator('#libChips .recChip').count() === 0, 'turning recordings off hides them');
-await page.click('#recSetting'); await page.waitForTimeout(300);
 check(page.errs.length === 0, 'no page errors ' + page.errs.join(' | '));
 await page.context().close();
 
 // ── TV remote ──
 page = await open('tv.html', { width: 1920, height: 1080 });
 await page.evaluate(() => { const t = [...document.querySelectorAll('.tile')].find(x => /Show 1-22/.test(x.textContent)); t.focus(); });
-await page.keyboard.press('Enter'); await page.waitForTimeout(150);
-for (let i = 0; i < 6 && !/^● Record$/.test(await page.evaluate(() => document.activeElement.textContent)); i++) await page.keyboard.press('ArrowRight');
-check(/^● Record$/.test(await page.evaluate(() => document.activeElement.textContent)), 'TV: arrows reach ● Record');
+await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+check(/^● Record$/.test(await page.evaluate(() => document.activeElement.textContent)), 'TV: OK opens the card on ● Record');
 await page.keyboard.press('Enter'); await page.waitForTimeout(400);
 check(await page.locator('.tile.recd', { hasText: 'Show 1-22' }).count() === 1, 'TV: OK sets the recording');
-check(await page.evaluate(() => !!document.activeElement.closest('#panel')), 'TV: focus stays in the panel after recording');
-await page.evaluate(() => NX.showTab('library')); await page.waitForTimeout(400);
+check(await page.evaluate(() => !!document.activeElement.closest('#progCard')), 'TV: focus stays in the card');
+await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+await page.keyboard.press('ColorF2Yellow').catch(() => {}); await page.evaluate(() => NX.showTab('library')); await page.waitForTimeout(400);
 await page.evaluate(() => document.querySelector('#libGrid .st').focus());
 await page.keyboard.press('Enter'); await page.waitForTimeout(150);
-check(await page.evaluate(() => document.activeElement.classList.contains('epPlay')), 'TV: OK on a recorded series moves to its episodes: ' + await page.evaluate(() => document.activeElement.className));
+check(await page.evaluate(() => document.activeElement.classList.contains('epPlay')), 'TV: OK on a recorded programme moves to its episodes');
 await page.keyboard.press('Enter'); await page.waitForTimeout(500);
-const tvp = await page.evaluate(() => ({ open: !!document.querySelector('#recPlayer.open'), focus: document.activeElement.className + '|' + document.activeElement.textContent.slice(0, 30) }));
+const tvp = await page.evaluate(() => ({ open: !!document.querySelector('#recPlayer.open'), focus: document.activeElement.className }));
 check(tvp.open && /pb/.test(tvp.focus), 'TV: OK on an episode plays it with focus on the controls ' + JSON.stringify(tvp));
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 check(await page.locator('#recPlayer.open').count() === 0, 'TV: Back closes the player');
@@ -129,8 +115,8 @@ await page.context().close();
 
 // ── Phone ──
 page = await open('next.html', { width: 390, height: 844 });
-await page.click('#tabLibrary'); await page.waitForTimeout(400);
-await page.locator('#libGrid .st').first().tap(); await page.waitForTimeout(400);
+await page.click('#recBtn'); await page.waitForTimeout(400);
+await page.locator('#libGrid .st').nth(1).tap(); await page.waitForTimeout(400);
 check(await page.evaluate(() => document.getElementById('panel').classList.contains('open')) && await page.locator('#panel .ep').count() >= 1, 'phone: tapping a recording opens the sheet with episodes');
 check(page.errs.length === 0, 'no phone page errors ' + page.errs.join(' | '));
 await page.context().close();

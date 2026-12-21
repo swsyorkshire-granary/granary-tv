@@ -14,18 +14,22 @@
   // Redraw whatever is showing when recordings change, keeping the remote's place in the panel.
   Rec.onChange(() => {
     if (!window.NX || !NX.ui) return;
-    const a = document.activeElement, inPanel = a && $id('panel') && $id('panel').contains(a);
-    const btns = inPanel ? [...$id('panel').querySelectorAll('button,a')] : [], idx = btns.indexOf(a);
-    if (NX.tab === 'guide') { NX.ui.render(); if (inPanel) NX.ui.guidePanel(); }
+    const a = document.activeElement, card = $id('progCard'), inCard = a && card && card.contains(a);
+    const box = inCard ? card : $id('panel'), inPanel = a && box && box.contains(a);
+    const btns = inPanel ? [...box.querySelectorAll('button,a')] : [], idx = btns.indexOf(a);
+    if (NX.tab === 'guide') { NX.ui.render(); if (NX.refreshCard) NX.refreshCard(); }
     else { NX.ui.renderLibrary(); if (inPanel && RecUI.isRecFilter(NX.libFilter)) RecUI.panel(); }
-    if (inPanel && idx >= 0) { const nb = [...$id('panel').querySelectorAll('button,a')]; const t = nb[Math.min(idx, nb.length - 1)]; if (t) t.focus({ preventScroll: true }); }
+    if (inPanel && idx >= 0) { const nb = [...box.querySelectorAll('button,a')]; const t = nb[Math.min(idx, nb.length - 1)]; if (t) t.focus({ preventScroll: true }); }
   });
 
   // ── Guide ───────────────────────────────────────────────────────────
   // Demo: once the guide has listings, put the coming showings of followed series on the list (TVHeadend does this itself).
   let fillT = null;
   RecUI.afterRender = () => { if (!Rec.demo || fillT) return; fillT = setTimeout(() => { Rec.fillSeries().finally(() => { setTimeout(() => { fillT = null; }, 30000); }); }, 300); };
-  RecUI.mark = (ch, p) => { if (!Rec.enabled) return null; const e = Rec.find(ch.display, p.start); return e ? e.status : null; };
+  RecUI.mark = (ch, p) => {
+    if (!Rec.enabled) return null; const e = Rec.find(ch.display, p.start); if (!e) return null;
+    return e.status === 'scheduled' && (e.series || Rec.isSeries(e.title)) ? 'series' : e.status;
+  };
   RecUI.guideButtons = function (p, ch, acts) {
     if (!Rec.enabled || !Rec.canRecord(ch.display)) return;
     const { h, toast, fmtWhen } = U(), now = new Date(), e = Rec.find(ch.display, p.start), ser = Rec.isSeries(p.title);
@@ -34,7 +38,7 @@
     if (e && e.status === 'recording') { b = h('button', 'btn rec on', '▶ Watch from the start'); b.title = 'It’s recording now'; b.onclick = () => RecUI.play(e); }
     else if (e && e.status === 'completed') { b = h('button', 'btn rec on', '▶ Play recording'); b.onclick = () => RecUI.play(e); }
     else if (e) {
-      b = h('button', 'btn rec on', '● Will record ✓'); b.title = 'Press to cancel this recording';
+      b = h('button', 'btn rec on', '● Recording set – cancel'); b.title = 'Press to cancel this recording';
       b.onclick = async () => { b.disabled = true; await Rec.cancel(e.id); toast('Cancelled recording ' + cleanTitle(p.title), 'Undo', () => Rec.record(p, ch)); };
     } else {
       b = h('button', 'btn rec', '● Record');
@@ -42,13 +46,13 @@
     }
     acts.append(b);
     if (p.end <= now) return;
-    const s = h('button', 'btn rec' + (ser ? ' on' : ''), ser ? '●● Series recording ✓' : '●● Record series');
+    const s = h('button', 'btn rec' + (ser ? ' on' : ''), ser ? '●● Series Link on – cancel' : '●● Series Link');
     s.title = ser ? 'Every episode is being recorded. Press to stop.' : 'Record every episode, whenever it’s on';
     s.onclick = async () => {
       s.disabled = true;
       try {
-        if (ser) { await Rec.stopSeries(p.title, true); toast('Stopped recording ' + cleanTitle(p.title) + ' – recordings already made are kept', 'Undo', () => Rec.recordSeries(p, ch)); }
-        else { const n = await Rec.recordSeries(p, ch); toast('●● Recording every episode of ' + cleanTitle(p.title) + (n ? ' · ' + (n + 1) + ' showings set so far' : '')); }
+        if (ser) { await Rec.stopSeries(p.title, true); toast('Series Link cancelled: ' + cleanTitle(p.title) + ' – recordings already made are kept', 'Undo', () => Rec.recordSeries(p, ch)); }
+        else { const n = await Rec.recordSeries(p, ch); toast('●● Series Link set: ' + cleanTitle(p.title) + (n ? ' · ' + (n + 1) + ' showings will record' : '')); }
       } catch (err) { toast('Could not set the series recording: ' + err.message); s.disabled = false; }
     };
     acts.append(s);
@@ -59,20 +63,18 @@
   RecUI.isRecFilter = f => FILTERS.includes(f);
   function groups() {
     const map = new Map();
-    Rec.byStatus('completed').concat(Rec.byStatus('failed')).forEach(e => { const k = Rec.seriesKey(e.title); if (!map.has(k)) map.set(k, []); map.get(k).push(e); });
+    Rec.byStatus('completed').concat(Rec.byStatus('failed'), Rec.byStatus('recording')).forEach(e => { const k = Rec.seriesKey(e.title); if (!map.has(k)) map.set(k, []); map.get(k).push(e); });
     return [...map.entries()].map(([key, eps]) => {
       eps.sort((a, b) => b.start - a.start);
-      return { key, title: cleanTitle(eps[0].title), eps, channel: eps[0].channel, newest: eps[0].start, unwatched: eps.filter(x => !x.watched).length, linked: Rec.isSeries(eps[0].title) };
+      return { key, title: cleanTitle(eps[0].title), eps, channel: eps[0].channel, newest: eps[0].start, unwatched: eps.filter(x => !x.watched && x.status !== 'recording').length, recording: eps.some(x => x.status === 'recording'), linked: Rec.isSeries(eps[0].title) };
     }).sort((a, b) => b.newest - a.newest);
   }
   RecUI.chips = function (chips) {
     if (!Rec.enabled) return;
-    const { h } = U(), n = { rec: groups().length, recnow: Rec.byStatus('recording').length, recsched: Rec.byStatus('scheduled').length, recseries: Rec.seriesList().length };
-    [['rec', '📼 Recorded'], ['recnow', '● Recording now'], ['recsched', '⏰ Will record'], ['recseries', '●● Series']].forEach(([k, l]) => {
-      if ((k === 'recnow' || k === 'recseries') && !n[k] && NX.libFilter !== k) return;
+    const { h } = U(), n = { rec: groups().length, recsched: Rec.byStatus('scheduled').length };
+    [['rec', 'Recorded'], ['recsched', 'Scheduled']].forEach(([k, l]) => {
       const c = h('button', 'chip recChip' + (NX.libFilter === k ? ' on' : ''), l + ' ' + n[k]); c.onclick = () => { NX.libFilter = k; NX.recSel = null; NX.ui.renderLibrary(); }; chips.append(c);
     });
-    chips.append(h('span', 'chipGap'));
   };
   function items(f) {
     if (f === 'rec') return groups().map(g => ({ key: 'g:' + g.key, kind: 'group', g, title: g.title, channel: g.channel }));
@@ -84,7 +86,7 @@
     const { h, badgeFor, shade, fmtWhen } = U(), f = NX.libFilter, list = items(f);
     if (Rec.error) grid.append(h('div', 'libEmpty', '⚠ Can’t reach the recorder: ' + Rec.error));
     if (!list.length) {
-      grid.append(h('div', 'libEmpty', { rec: 'No recordings yet. In the Guide, pick a programme on BBC, ITV, Channel 4 or 5 and press ● Record.', recnow: 'Nothing is recording right now.', recsched: 'Nothing set to record. Pick a programme in the Guide and press ● Record.', recseries: 'No series recordings. In the Guide, press ●● Record series on a programme.' }[f]));
+      grid.append(h('div', 'libEmpty', { rec: 'No recordings yet. In the Guide, choose a programme on BBC, ITV, Channel 4 or 5, then Record or Series Link.', recnow: 'Nothing is recording right now.', recsched: 'Nothing scheduled. In the Guide, choose a programme, then Record or Series Link.', recseries: 'No Series Links yet.' }[f]));
       if (NX.tab === 'library') $id('panel').innerHTML = '';
       return;
     }
@@ -98,10 +100,12 @@
       else { const bd = badgeFor(it.channel); art.classList.add('ph'); art.style.background = 'linear-gradient(135deg,' + bd.col + ',' + shade(bd.col) + ')'; art.append(h('i', 'phBadge', bd.label)); }
       const sm = h('small');
       if (it.kind === 'group') {
-        const g = it.g; art.append(h('em', 'state ' + (g.unwatched ? 'recnew' : 'ready'), g.unwatched ? '📼 ' + g.unwatched + ' NEW' : '📼 RECORDED'));
+        const g = it.g; art.append(h('em', 'state ' + (g.recording ? 'live' : g.unwatched ? 'recnew' : 'ready'), g.recording ? '● RECORDING' : g.unwatched ? g.unwatched + ' NEW' : 'WATCHED'));
+        if (g.linked) art.append(h('i', 'sdot', '●●'));
         sm.textContent = (g.eps.length === 1 ? '1 recording' : g.eps.length + ' recordings') + ' · latest ' + fmtWhen(new Date(g.newest));
       } else if (it.kind === 'entry') {
-        const e = it.e; art.append(h('em', 'state ' + (e.status === 'recording' ? 'live' : 'soon'), e.status === 'recording' ? '● RECORDING' : '⏰ ' + fmtWhen(new Date(e.start)).toUpperCase()));
+        const e = it.e; art.append(h('em', 'state ' + (e.status === 'recording' ? 'live' : 'soon'), e.status === 'recording' ? '● RECORDING' : fmtWhen(new Date(e.start)).toUpperCase()));
+        if (e.series || Rec.isSeries(e.title)) art.append(h('i', 'sdot', '●●'));
         sm.textContent = e.status === 'recording' ? 'Recording until ' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : e.channel + ' · ' + fmtLen(e.stop - e.start) + (e.series ? ' · series' : '');
       } else {
         const up = Rec.byStatus('scheduled').filter(e => Rec.seriesKey(e.title) === it.s.key).length;
@@ -134,13 +138,13 @@
     if (it.kind === 'group') {
       const g = it.g;
       text.append(h('div', 'meta', g.eps.length + (g.eps.length === 1 ? ' recording' : ' recordings') + ' · ' + g.channel + (g.unwatched ? ' · ' + g.unwatched + ' not watched' : '')));
-      if (g.linked) title.append(h('span', 'tag link', 'SERIES RECORDING'));
+      if (g.linked) title.append(h('span', 'tag rec', '●● SERIES LINK'));
       text.append(title);
       const eps = h('div', 'eps');
       g.eps.forEach(ep => {
         const row = h('div', 'ep' + (ep.watched ? ' seen' : ''));
         const pb = h('button', 'epPlay');
-        pb.append(h('b', '', (ep.watched ? '✓ ' : '▶ ') + (ep.subtitle || fmtWhen(new Date(ep.start)))),
+        pb.append(h('b', '', (ep.status === 'recording' ? '● Recording now – ' : ep.watched ? '✓ ' : '▶ ') + (ep.subtitle || fmtWhen(new Date(ep.start)))),
           h('small', '', fmtWhen(new Date(ep.start)) + ' · ' + ep.channel + ' · ' + fmtLen(ep.stop - ep.start) + (ep.resumeAt && !ep.watched ? ' · stopped at ' + clock(ep.resumeAt) : '') + (ep.status === 'failed' ? ' · ⚠ recording had a problem' : '')));
         if (ep.description) pb.title = ep.description;
         pb.onclick = () => RecUI.play(ep);
@@ -163,14 +167,14 @@
       const c = h('button', 'btn', e.status === 'recording' ? '■ Stop recording' : '✕ Don’t record'); let armed = false;
       c.onclick = async () => { if (!armed) { armed = true; c.textContent = 'Press again to confirm'; return; } await Rec.cancel(e.id); toast((e.status === 'recording' ? 'Stopped ' : 'Won’t record ') + cleanTitle(e.title)); };
       acts.append(c);
-      if (Rec.isSeries(e.title)) { const s = h('button', 'btn', '●● Stop series recording'); s.onclick = async () => { await Rec.stopSeries(e.title, true); toast('Stopped recording ' + cleanTitle(e.title)); }; acts.append(s); }
+      if (Rec.isSeries(e.title)) { const s = h('button', 'btn', '●● Cancel Series Link'); s.onclick = async () => { await Rec.stopSeries(e.title, true); toast('Series Link cancelled: ' + cleanTitle(e.title)); }; acts.append(s); }
     } else {
       const up = Rec.byStatus('scheduled').filter(e => Rec.seriesKey(e.title) === it.s.key).sort((a, b) => a.start - b.start);
-      text.append(h('div', 'meta', 'Series recording · every episode' + (up[0] ? ' · next ' + fmtWhen(new Date(up[0].start)) + ' on ' + up[0].channel : '')));
-      title.append(h('span', 'tag link', 'SERIES RECORDING')); text.append(title);
+      text.append(h('div', 'meta', 'Series Link · every episode' + (up[0] ? ' · next ' + fmtWhen(new Date(up[0].start)) + ' on ' + up[0].channel : '')));
+      title.append(h('span', 'tag rec', '●● SERIES LINK')); text.append(title);
       text.append(h('p', 'desc', up.length ? up.map(e => fmtWhen(new Date(e.start)) + ' · ' + e.channel).join('\n') : 'No showings in the guide yet. It will record them as soon as they appear.'));
-      const s = h('button', 'btn', '●● Stop series recording'); let armed = false;
-      s.onclick = async () => { if (!armed) { armed = true; s.textContent = 'Press again – recordings already made are kept'; return; } await Rec.stopSeries(it.s.title, true); toast('Stopped recording ' + it.s.title); };
+      const s = h('button', 'btn', '●● Cancel Series Link'); let armed = false;
+      s.onclick = async () => { if (!armed) { armed = true; s.textContent = 'Press again to cancel – recordings already made are kept'; return; } await Rec.stopSeries(it.s.title, true); toast('Series Link cancelled: ' + it.s.title); };
       acts.append(s);
     }
     panel.innerHTML = ''; panel.append(closeBtn(), text, acts);

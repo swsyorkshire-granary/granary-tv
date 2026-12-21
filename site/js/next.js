@@ -5,7 +5,7 @@
   const params = new URLSearchParams(location.search);
   const UA = navigator.userAgent || '';
   const NX = {
-    tab: 'guide', sel: null, libSel: null, libFilter: window.Rec && Rec.enabled ? 'rec' : 'all', groups: [], libKeys: new Map(), tiles: new Map(), libLoaded: false,
+    tab: 'guide', loadedWeek: 0, sel: null, libSel: null, libFilter: window.Rec && Rec.enabled ? 'rec' : 'all', groups: [], libKeys: new Map(), tiles: new Map(), libLoaded: false,
     tv: !!window.GranaryApp || !!window.GRANARY_FORCE_TV || params.has('tv') || /AFT|Web0S|webOS|SMART-TV|SmartTV|Tizen|BRAVIA|NetCast|HbbTV/i.test(UA),
     phone: () => matchMedia('(max-width:700px)').matches,
   };
@@ -42,7 +42,7 @@
 
   // ── Days ────────────────────────────────────────────────────
   function changeWeek(delta) {
-    weekOffset = Math.min(0, weekOffset + delta); selected = weekOffset < 0 ? 6 : 0; NX.sel = null;
+    keepHour(); weekOffset = Math.min(0, weekOffset + delta); selected = weekOffset < 0 ? 6 : 0; NX.sel = null; NX.loadedWeek = weekOffset;
     renderDays(); loadListings();
   }
   renderDays = function () {
@@ -50,7 +50,7 @@
     const back = h('button', 'day wk', '‹'); back.title = 'Previous week'; back.setAttribute('aria-label', 'Previous week'); back.onclick = () => changeWeek(-1); el.append(back);
     for (let i = 0; i < 7; i++) {
       const d = dateFor(i), b = h('button', 'day' + (i === selected ? ' on' : ''), weekOffset === 0 && i === 0 ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }));
-      b.onclick = () => { selected = i; NX.sel = null; renderDays(); render(); };
+      b.onclick = () => { keepHour(); selected = i; NX.sel = null; renderDays(); render(); };
       el.append(b);
     }
     if (weekOffset < 0) { const fwd = h('button', 'day wk', weekOffset === -1 ? 'This week ›' : 'Next week ›'); fwd.onclick = () => changeWeek(1); el.append(fwd); }
@@ -59,34 +59,49 @@
   // ── Guide grid ──────────────────────────────────────────────
   const tileKey = (ch, p) => ch.id + '|' + p.start.getTime();
   const inLibrary = title => NX.libKeys.get(granarySeriesKey(title));
-  const isLinked = title => (window.granarySeriesTitles && window.granarySeriesTitles.has(granarySeriesKey(title))) || !!(inLibrary(title) || []).some(i => i.series_link);
+  const isLinked = () => false;      // the old saved-shows library is no longer shown (Dec 2026)
   function dayProgrammes(ch) { const key = dateKey(dateFor(selected)); return (dataByChannel[ch.id] || []).filter(p => dateKey(p.start) === key).sort((a, b) => a.start - b.start); }
   function mins(p, key) { const a = p.start.getHours() * 60 + p.start.getMinutes(); const b = p.end.getHours() * 60 + p.end.getMinutes() + (dateKey(p.end) !== key ? 1440 : 0); return [a, b]; }
+
+  // One whole day, scrolled sideways (like Sky Q). Width of an hour depends on the screen.
+  const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 15;
+  const hourW = () => (NX.phone() ? 9.5 : NX.tv ? 16 : 15) * remPx();
+  const chW = () => (NX.phone() ? 2.9 : 3.7) * remPx();
+  const dayId = () => weekOffset + ':' + selected;
+  const isTodayShown = () => weekOffset === 0 && selected === 0;
+  function keepHour() { const g = $('nxGrid'); if (g && NX.dayShown) NX.keepAt = g.scrollLeft / hourW(); }
+  function scrollToHour(hr) { const g = $('nxGrid'); if (g) g.scrollLeft = Math.max(0, hr * hourW()); }
+  function startHourFor() {
+    if (isTodayShown()) { const d = new Date(); return Math.max(0, d.getHours() + d.getMinutes() / 60 - 0.5); }
+    return NX.keepAt != null ? NX.keepAt : defaultStart();
+  }
+  NX.goNow = () => { keepHour(); const was = dayId(); weekOffset = 0; selected = 0; NX.sel = null; NX.keepAt = null; if (was !== dayId()) { renderDays(); loadListings(); } NX.dayShown = null; render(); };
 
   render = function () {
     const g = $('nxGrid'); if (!g) return;
     const wasTile = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('tile');
-    const key = dateKey(dateFor(selected)), from = startHour * 60, to = endHour * 60, span = to - from, now = new Date();
-    const isToday = weekOffset === 0 && selected === 0;
+    const sameDay = NX.dayShown === dayId(), oldLeft = g.scrollLeft, oldTop = g.scrollTop;
+    const key = dateKey(dateFor(selected)), hw = hourW(), now = new Date(), isToday = isTodayShown();
     g.innerHTML = ''; NX.tiles.clear();
-    const hrs = h('div', 'hrs');
-    for (let hr = Math.ceil(startHour); hr < endHour; hr++) { const s = h('span', '', pad(hr % 24) + ':00'); s.style.left = ((hr * 60 - from) / span * 100) + '%'; hrs.append(s); }
-    g.append(hrs);
+    g.style.setProperty('--hw', hw + 'px'); g.style.setProperty('--chw', chW() + 'px'); g.style.setProperty('--dayw', 24 * hw + 'px');
+    const hrs = h('div', 'hrs'), corner = h('div', 'corner'), line = h('div', 'hline');
+    for (let hr = 0; hr < 24; hr++) { const s = h('span', '', pad(hr) + ':00'); s.style.left = hr * hw + 'px'; line.append(s); }
+    hrs.append(corner, line); g.append(hrs);
     let count = 0; const seenIds = new Set();
     channels.forEach(ch => {
       if (ch.id != null) { if (seenIds.has(ch.id)) return; seenIds.add(ch.id); }
       const row = h('div', 'gr'), cn = h('div', 'cn'), tl = h('div', 'tl');
       cn.append(badgeEl(ch.display)); row.append(cn, tl);
       dayProgrammes(ch).forEach(p => {
-        const [a, b] = mins(p, key); if (b <= from || a >= to) return;
-        const l = Math.max(a, from), r = Math.min(b, to);
+        const [a, b0] = mins(p, key), b = Math.min(b0, 1440); if (b <= a) return;
         const t = h('button', 'tile'); const k = tileKey(ch, p);
-        t.style.left = ((l - from) / span * 100) + '%'; t.style.width = `calc(${(r - l) / span * 100}% - 4px)`;
-        if (isLinked(p.title)) t.classList.add('lk');
+        t.style.left = (a / 60 * hw) + 'px'; t.style.width = ((b - a) / 60 * hw - 4) + 'px';
         if (isToday && p.end <= now) t.classList.add('past');
         if (NX.sel === k) t.classList.add('sel');
         const rs = window.RecUI && RecUI.mark(ch, p); if (rs) t.classList.add('recd', 'rs-' + rs);
-        t.dataset.k = k; const s = h('span', '', (rs ? '● ' : '') + (isLinked(p.title) ? '🔗 ' : '') + p.title); t.append(s, h('small', '', NX.phone() ? fmtT(p.start) : fmtT(p.start) + '–' + fmtT(p.end)));
+        t.dataset.k = k; const s = h('span', '', p.title);
+        if (rs) { const m = h('i', 'rmark', rs === 'series' ? '●●' : '●'); s.prepend(m); }
+        t.append(s, h('small', '', fmtT(p.start) + '–' + fmtT(p.end)));
         t.title = p.title + ' · ' + fmtT(p.start) + '–' + fmtT(p.end);
         t.onclick = () => { selectTile(k, true); };
         t.onfocus = () => { if (NX.sel !== k) selectTile(k, false); };
@@ -94,33 +109,32 @@
       });
       if (!tl.querySelector('.tile') && String(ch.id).startsWith('sky:') && dateFor(selected) < new Date(new Date().setHours(0, 0, 0, 0)))
         tl.append(h('div', 'rowNote', 'No saved Sky listings for this day – Sky keeps no past days, so Granary TV saves them from 17 Nov'));
-      if (isToday) { const m = now.getHours() * 60 + now.getMinutes(); if (m >= from && m < to) { const nl = h('i', 'nowl'); nl.style.left = ((m - from) / span * 100) + '%'; tl.append(nl); } }
+      if (isToday) { const m = now.getHours() * 60 + now.getMinutes(); const nl = h('i', 'nowl'); nl.style.left = (m / 60 * hw) + 'px'; tl.append(nl); }
       g.append(row);
     });
-    if (!channels.length || (!count && Object.keys(dataByChannel).length)) g.append(h('div', 'empty', 'Nothing in these hours. Try Earlier or Later, or another day.'));
+    if (!channels.length || (!count && Object.keys(dataByChannel).length)) g.append(h('div', 'empty', 'No listings for this day yet.'));
     sizeRows(g);
     if (window.RecUI && count) RecUI.afterRender();
-    $('windowLabel').textContent = pad(Math.floor(startHour)) + ':' + pad(Math.round(startHour % 1 * 60)) + ' – ' + (endHour >= 24 ? '24:00' : pad(Math.floor(endHour)) + ':' + pad(Math.round(endHour % 1 * 60)));
-    $('earlier').disabled = startHour <= 0; $('later').disabled = endHour >= 24;
-    $('nowBtn').hidden = !(weekOffset === 0);
+    if (sameDay) { g.scrollLeft = oldLeft; g.scrollTop = oldTop; }
+    else if (count) { scrollToHour(startHourFor()); NX.dayShown = dayId(); NX.keepAt = null; }
     if (!NX.tiles.has(NX.sel)) NX.sel = defaultTile();
     const cur = NX.tiles.get(NX.sel);
-    const usingPanel = $('panel').contains(document.activeElement) || $('morePanel').classList.contains('open');
-    if (cur) { cur.el.classList.add('sel'); if (NX.tab === 'guide' && !(usingPanel && NX.shown === NX.sel)) showGuidePanel(cur); if (wasTile) cur.el.focus({ preventScroll: true }); }
+    if (cur) { cur.el.classList.add('sel'); if (NX.tab === 'guide') showGuidePanel(cur); if (wasTile) cur.el.focus({ preventScroll: true }); }
     else if (NX.tab === 'guide' && count === 0) $('panel').innerHTML = '';
+    sizeRows(g);   // again, now the panel above has its final height
   };
-  // Rows grow so the guide fills the screen (up to about 1.8× the normal depth).
+  // The grid fills the screen below the panel; rows grow when there are only a few channels.
   function sizeRows(g) {
     const rows = g.querySelectorAll('.gr').length; if (!rows) return;
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 15;
-    const base = (NX.tv ? 4 : NX.phone() ? 3.3 : 3.6) * rem;
+    const rem = remPx();
+    const base = (NX.tv ? 4.2 : NX.phone() ? 3.4 : 3.8) * rem;
     const top = g.getBoundingClientRect().top + window.scrollY, hrs = g.querySelector('.hrs').offsetHeight;
-    const below = (NX.phone() ? 7 : 4.5) * rem;          // Earlier/Later bar and margins
-    const avail = window.innerHeight - top - hrs - below;
-    const rowH = Math.max(base, Math.min(base * (NX.phone() ? 2.3 : 1.8), avail / rows));
+    const below = (NX.phone() ? 5.5 : 2.6) * rem;
+    const avail = Math.max(base * 3, window.innerHeight - (NX.phone() ? 0 : top - window.scrollY) - hrs - below);
+    const rowH = Math.max(base, Math.min(base * 1.6, avail / rows));
     g.style.setProperty('--rowh', rowH + 'px');
-    g.classList.toggle('tall', rowH >= base * 1.25);
-    // very short programmes: hide text that can't fit rather than show fragments
+    g.style.maxHeight = (hrs + avail + 8) + 'px';
+    g.classList.toggle('tall', rowH >= base * 1.15);
     g.querySelectorAll('.tile').forEach(t => { const w = t.offsetWidth; t.classList.toggle('tiny', w < 2.6 * rem); t.classList.toggle('narrow', w < 5.5 * rem); });
   }
   function defaultTile() {
@@ -128,6 +142,10 @@
     const all = [...NX.tiles.entries()];
     const live = isToday && all.find(([, v]) => v.p.start <= now && v.p.end > now);
     if (live) return live[0];
+    // another day: the programme on the first channel at the time you're looking at
+    const g = $('nxGrid'), at = g ? (g.scrollLeft / hourW() + 0.25) * 60 : defaultStart() * 60, key = dateKey(dateFor(selected));
+    const there = all.find(([, v]) => { const [a, b] = mins(v.p, key); return a <= at && b > at; });
+    if (there) return there[0];
     const upcoming = all.filter(([, v]) => !isToday || v.p.end > now).sort((a, b) => a[1].p.start - b[1].p.start || channels.indexOf(a[1].ch) - channels.indexOf(b[1].ch));
     return (upcoming[0] || all[0] || [null])[0];
   }
@@ -135,10 +153,7 @@
     const prev = NX.tiles.get(NX.sel); if (prev) prev.el.classList.remove('sel');
     NX.sel = k; const cur = NX.tiles.get(k); if (!cur) return;
     cur.el.classList.add('sel'); showGuidePanel(cur);
-    if (activate) {
-      if (NX.phone()) $('panel').classList.add('open');
-      else if (NX.tv || document.documentElement.classList.contains('remoteNav')) { const first = $('panel').querySelector('.acts .btn'); if (first) first.focus(); }
-    }
+    if (activate) openCard(cur);
   }
 
   // ── Panel ───────────────────────────────────────────────────
@@ -231,43 +246,55 @@
   function setMsg(t) { const m = $('programmeMessage'); if (m) m.textContent = t; }
   function closeBtn() { const b = h('button', 'sheetClose', '✕'); b.setAttribute('aria-label', 'Close'); b.onclick = () => $('panel').classList.remove('open'); return b; }
 
+  function whenText(p, ch) {
+    const now = new Date(), onNow = p.start <= now && p.end > now;
+    let when = ch.display + ' · ' + (sameDate(p.start, now) ? 'Today' : fmtDay(p.start)) + ' · ' + fmtT(p.start) + '–' + fmtT(p.end);
+    if (onNow) when += ' · on now'; else if (p.start > now && p.start - now < 3 * 36e5) when += ' · starts in ' + Math.max(1, Math.round((p.start - now) / 60000)) + ' min';
+    return when;
+  }
+  const sameDate = (a, b) => dateKey(a) === dateKey(b);
+  function recTag(t, p, ch) {
+    const rs = window.RecUI && RecUI.mark(ch, p);
+    if (rs === 'series') t.append(h('span', 'tag rec', '●● SERIES LINK'));
+    else if (rs === 'recording') t.append(h('span', 'tag rec', '● RECORDING'));
+    else if (rs === 'scheduled') t.append(h('span', 'tag rec', '● WILL RECORD'));
+    else if (rs === 'completed' || rs === 'failed') t.append(h('span', 'tag ok', '📼 RECORDED'));
+  }
   function showGuidePanel({ p, ch }) {
     if (NX.toastKind === 'copy' && NX.shown !== NX.sel) hideToast();
     const panel = $('panel'), now = new Date(), onNow = p.start <= now && p.end > now;
     selectedProgramme = { p, ch }; NX.shown = NX.sel;
-    const lib = inLibrary(p.title), linked = isLinked(p.title);
     const text = h('div', 'infoText');
-    let when = ch.display + ' · ' + (weekOffset === 0 && selected === 0 ? 'Today' : fmtDay(p.start)) + ' · ' + fmtT(p.start) + '–' + fmtT(p.end);
-    if (onNow) when += ' · on now'; else if (p.start > now && p.start - now < 3 * 36e5) when += ' · starts in ' + Math.max(1, Math.round((p.start - now) / 60000)) + ' min';
-    text.append(h('div', 'meta', when));
-    const t = h('h1', '', p.title);
-    if (linked) t.append(h('span', 'tag link', 'SERIES LINKED')); else if (lib) t.append(h('span', 'tag ok', 'IN LIBRARY'));
+    text.append(h('div', 'meta', whenText(p, ch)));
+    const t = h('h1', '', p.title); recTag(t, p, ch);
     text.append(t, h('p', 'desc', p.description || (p.genre ? p.genre : '')));
     if (onNow) { const bar = h('div', 'bar'), i = h('i'); i.style.width = Math.round((now - p.start) / (p.end - p.start) * 100) + '%'; bar.append(i); text.append(bar); }
-    const msg = h('div', 'msg'); msg.id = 'programmeMessage'; text.append(msg);
-    const acts = h('div', 'acts');
-    if (onNow) { const w = watchLiveBtn(ch); if (w) acts.append(w); }
-    const service = providerForChannel(ch.display);
-    acts.append(providerBtn(p.title, service, 'btn' + (acts.children.length ? '' : ' p')));
-    if (window.RecUI) RecUI.guideButtons(p, ch, acts);
-    if (lib) {
-      const on = lib.some(i => i.series_link), b = h('button', 'btn', on ? '🔗 Series: On' : '🔗 Series: Off');
-      b.onclick = async () => { b.disabled = true; await granarySetSeriesLink(lib, !on); };
-      acts.append(b);
-    } else {
-      const b = h('button', 'btn', '＋ Library');
-      b.onclick = async () => {
-        if (!currentUser) { openAuth(); return; }
-        b.disabled = true; b.textContent = 'Adding…';
-        await addSelectedToLibrary(); await openLibrary();
-        const m = $('programmeMessage') ? $('programmeMessage').textContent : ''; showGuidePanel({ p, ch }); setMsg(m);
-      };
-      acts.append(b);
-    }
-    const more = h('button', 'btn', 'More'); more.setAttribute('aria-label', 'More options'); more.onclick = () => openMore(p.title, service, p.description, null);
-    acts.append(more);
-    panel.innerHTML = ''; panel.append(closeBtn(), text, acts);
+    const hint = h('div', 'okHint', NX.tv ? 'OK for Record and Series Link' : 'Tap for Record and Series Link');
+    panel.innerHTML = ''; panel.append(text, hint);
   }
+  // Details card: Record / Series Link (and Watch live / NOW where that's the only way to see it)
+  let cardShown = null;
+  function openCard(cur) {
+    const { p, ch } = cur, now = new Date(), onNow = p.start <= now && p.end > now; cardShown = cur;
+    const body = $('progBody'); body.innerHTML = '';
+    const head = h('div', 'cardHead'), x = h('button', 'close', '✕ Close'); x.onclick = closeCard; head.append(h('div', 'meta', whenText(p, ch)), x);
+    const t = h('h1', '', p.title); recTag(t, p, ch);
+    body.append(head, t);
+    if (p.description || p.genre) body.append(h('p', 'desc', p.description || p.genre));
+    const acts = h('div', 'cardActs');
+    if (window.RecUI) RecUI.guideButtons(p, ch, acts);
+    const recordable = window.Rec && Rec.enabled && Rec.canRecord(ch.display);
+    if (onNow) { const w = watchLiveBtn(ch); if (w) { w.className = 'btn watchLive'; acts.append(w); } }
+    const service = providerForChannel(ch.display);
+    if (!recordable && service === 'Sky / NOW') acts.append(providerBtn(p.title, service, 'btn'));
+    if (!recordable && !acts.children.length) acts.append(h('p', 'muted', window.Rec && Rec.enabled ? 'This channel can’t be recorded – only BBC, ITV, Channel 4, Channel 5 and other Freeview channels can.' : 'Recordings are switched off (⚙ Settings → Recordings).'));
+    body.append(acts);
+    $('progCard').classList.add('open');
+    setTimeout(() => { const f = acts.querySelector('button,a') || x; f.focus(); }, 30);
+  }
+  function closeCard() { $('progCard').classList.remove('open'); cardShown = null; const c = NX.tiles.get(NX.sel); if (c && c.el.isConnected && NX.tab === 'guide') c.el.focus({ preventScroll: true }); }
+  NX.openCard = openCard; NX.closeCard = closeCard;
+  NX.refreshCard = () => { if (!cardShown || !$('progCard').classList.contains('open')) return; const c = NX.tiles.get(NX.sel) || cardShown; openCard(c); };
 
   function openMore(title, mainService, description, group) {
     $('moreTitle').textContent = title; const body = $('moreBody'); body.innerHTML = '';
@@ -291,6 +318,7 @@
   // ── Library ─────────────────────────────────────────────────
   let metaBusy = false; const metaTried = new Set();
   openLibrary = async function () {
+    NX.groups = []; NX.libKeys = new Map(); NX.libLoaded = true; renderLibrary(); return;   // saved shows retired (Dec 2026); recordings replace them
     if (!currentUser) { NX.groups = []; NX.libKeys = new Map(); renderLibrary(); return; }
     const { data, error } = await granaryClient.from('library_items').select('*').order('created_at', { ascending: false });
     if (error) { $('libGrid').textContent = 'Could not load your library: ' + error.message; return; }
@@ -343,62 +371,27 @@
       const c = h('button', 'chip' + (NX.libFilter === k ? ' on' : ''), l + ' ' + counts[k]); c.onclick = () => { NX.libFilter = k; renderLibrary(); }; chips.append(c);
     });
   }
+  // Programme pictures for recordings (TVmaze, saved to your account as before)
+  let artLoaded = false;
+  async function recArt(titles) {
+    if (!currentUser) return;
+    if (!artLoaded) { artLoaded = true; await loadGranaryMetadata(); renderLibrary(); return; }
+    const todo = [...new Set(titles)].filter(t => granaryMetaNeedsLookup(granaryNormaliseTitle(t)) && !metaTried.has(t)).slice(0, 4);
+    if (!granaryMetadataSetupReady || metaBusy || !todo.length) return;
+    todo.forEach(t => metaTried.add(t)); metaBusy = true;
+    startGranaryMetadataLookups(todo.map(title => ({ title }))).finally(() => { metaBusy = false; if (NX.tab === 'library') renderLibrary(); });
+  }
   function renderLibrary() {
     const chips = $('libChips'), grid = $('libGrid'); chips.innerHTML = ''; grid.innerHTML = '';
-    const recOn = !!(window.RecUI && Rec.enabled);
-    if (!recOn && window.RecUI && RecUI.isRecFilter(NX.libFilter)) NX.libFilter = 'all';
-    if (recOn) RecUI.chips(chips);
-    if (recOn && RecUI.isRecFilter(NX.libFilter)) { chips.hidden = false; if (currentUser) libChips(chips); RecUI.renderGrid(grid); return; }
-    if (!currentUser) {
-      chips.hidden = !recOn; const e = h('div', 'libEmpty'); e.append(h('div', '', 'Sign in to see your library on this device.'));
-      const b = h('button', 'btn p', 'Sign in'); b.onclick = openAuth; e.append(b); grid.append(e);
-      if (NX.tab === 'library') $('panel').innerHTML = '';
+    if (window.RecUI && Rec.enabled) {
+      if (!RecUI.isRecFilter(NX.libFilter)) NX.libFilter = 'rec';
+      RecUI.chips(chips); RecUI.renderGrid(grid);
+      if (NX.tab === 'library') setTimeout(() => recArt(Rec.all().filter(e => e.status !== 'scheduled').map(e => e.title.replace(/^\s*(new|live)\s*:\s*/i, ''))), 0);
       return;
     }
-    chips.hidden = false; libChips(chips);
-    const list = sortedGroups();
-    if (!NX.groups.length) { grid.append(h('div', 'libEmpty', 'Your library is empty. Pick a programme in the Guide and choose ＋ Library.')); if (NX.tab === 'library') $('panel').innerHTML = ''; return; }
-    if (!list.length) grid.append(h('div', 'libEmpty', 'Nothing here yet.'));
-    if (!list.some(x => x.key === NX.libSel)) NX.libSel = list[0] ? list[0].key : null;
-    const wasTile = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('st');
-    list.forEach((g, i) => {
-      const t = h('button', 'st' + (g.key === NX.libSel ? ' sel' : '')); t.dataset.k = g.key;
-      const art = h('div', 'art'); art.append(h('span', '', g.channel.replace(/\s+HD$/i, '') || 'Granary TV'));
-      if (g.meta && g.meta.match_status === 'matched' && g.meta.image_url) { art.style.backgroundImage = 'url("' + g.meta.image_url + '")'; art.classList.add('img'); }
-      else { const bd = badgeFor(g.channel); art.classList.add('ph'); art.style.background = 'linear-gradient(135deg,' + bd.col + ',' + shade(bd.col) + ')'; art.append(h('i', 'phBadge', bd.label)); }
-      const state = g.onNow ? ['live', '● ON NOW'] : g.aired ? ['ready', '✓ READY'] : ['soon', '⏰ COMING UP'];
-      art.append(h('em', 'state ' + state[0], g.isNew && g.aired && !g.onNow ? '✓ NEW EPISODE' : state[1]));
-      t.classList.add('is-' + state[0]);
-      const sm = h('small');
-      if (g.onNow) { sm.append(h('span', 'live', '● On now'), document.createTextNode(' · ' + (g.channel || ''))); }
-      else if (!g.aired) sm.textContent = g.next ? 'First shown ' + fmtWhen(g.next) : 'Not shown yet';
-      else sm.textContent = 'Ready to watch' + (g.next ? ' · next ' + fmtWhen(g.next) : '');
-      const ready = g.aired || g.onNow;
-      t.append(art, h('b', '', (g.linked ? '🔗 ' : '') + g.title), sm, h('span', 'hint', NX.tv ? 'Press OK for options' : ready ? 'Tap again to watch · hold or ⋯ for options' : 'Tap again for options'));
-      if (!NX.tv) {
-        const more = h('span', 'tileMore', '⋯'); more.setAttribute('role', 'button'); more.setAttribute('aria-label', 'Options for ' + g.title);
-        more.addEventListener('click', e => { e.stopPropagation(); if (NX.libSel !== g.key) selectShow(g.key, false); openTileMenu(g, t); });
-        t.append(more);
-        // press and hold = options box
-        let holdTimer = null;
-        t.addEventListener('pointerdown', e => { holdTimer = null; if (e.target === more) return; holdTimer = setTimeout(() => { holdTimer = 'fired'; if (NX.libSel !== g.key) selectShow(g.key, false); openTileMenu(g, t); }, 550); });
-        const cancel = () => { if (holdTimer && holdTimer !== 'fired') clearTimeout(holdTimer); };
-        ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => t.addEventListener(ev, cancel));
-        t.addEventListener('click', e => { if (holdTimer === 'fired') { e.stopImmediatePropagation(); e.preventDefault(); } holdTimer = null; }, true);
-        t.addEventListener('contextmenu', e => e.preventDefault());
-      }
-      // First press selects; pressing the highlighted show again opens its options box (on a TV, OK opens it straight away).
-      // TV: OK opens the options box. iPad/computer: tapping the highlighted show starts it (or shows options if it hasn't been on yet).
-      t.onclick = e => {
-        if (NX.libSel !== g.key || NX.phone()) { selectShow(g.key, true); return; }
-        if (NX.tv || e.detail === 0 || !ready) { openTileMenu(g, t); return; }   // remote/keyboard OK (detail 0) → options
-        const main = $('panel').querySelector('.acts a');
-        if (main) main.click(); else openTileMenu(g, t);
-      };
-      t.onfocus = () => { if (NX.libSel !== g.key) selectShow(g.key, false); };
-      grid.append(t);
-    });
-    if (NX.tab === 'library') { if (!$('panel').contains(document.activeElement)) showLibraryPanel(); if (wasTile) { const el = grid.querySelector('.st.sel'); if (el) el.focus({ preventScroll: true }); } }
+    const e = h('div', 'libEmpty'); e.append(h('div', '', 'The recorder isn’t set up yet. Until it is, you can try the recordings screens with sample recordings.'));
+    const b = h('button', 'btn p', 'Try the demo'); b.onclick = () => { Rec.setMode('demo'); NX.libFilter = 'rec'; }; e.append(b); grid.append(e);
+    if (NX.tab === 'library') $('panel').innerHTML = '';
   }
   function selectShow(k, activate) {
     NX.libSel = k; $('libGrid').querySelectorAll('.st').forEach(e => e.classList.toggle('sel', e.dataset.k === k));
@@ -481,9 +474,10 @@
   // ── Tabs ────────────────────────────────────────────────────
   function showTab(tab) {
     NX.tab = tab; $('panel').classList.remove('open');
-    $('tabGuide').classList.toggle('on', tab === 'guide'); $('tabLibrary').classList.toggle('on', tab === 'library');
-    $('guideView').hidden = tab !== 'guide'; $('libraryView').hidden = tab !== 'library'; $('nxDays').hidden = tab !== 'guide';
-    if (tab === 'guide') render(); else { renderLibrary(); if (!NX.libLoaded) openLibrary(); }
+    $('progCard').classList.remove('open');
+    $('guideView').hidden = tab !== 'guide'; $('libraryView').hidden = tab !== 'library';
+    if (tab === 'guide') { render(); const c = NX.tiles.get(NX.sel); if (c && (NX.tv || document.documentElement.classList.contains('remoteNav'))) c.el.focus({ preventScroll: true }); }
+    else { NX.libFilter = 'rec'; renderLibrary(); const f = $('libGrid').querySelector('.st.sel') || $('libGrid').querySelector('button'); if (f && (NX.tv || document.documentElement.classList.contains('remoteNav'))) f.focus({ preventScroll: true }); }
     try { history.replaceState(null, '', tab === 'library' ? '#library' : location.pathname + location.search); } catch (e) {}
   }
   NX.showTab = showTab;
@@ -524,7 +518,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.1.0';
+  NX.version = '2.2.0';
   NX.ui = { h, toast, badgeFor, shade, fmtWhen, fmtT, fmtDay, closeBtn, render: () => render(), renderLibrary: () => renderLibrary(),
     guidePanel: () => { const c = NX.tiles.get(NX.sel); if (c && NX.tab === 'guide') showGuidePanel(c); } };
   // ── Full screen in a TV's own browser (LG webOS etc.): hides the address bar ──
@@ -553,9 +547,9 @@
     const openP = document.querySelector('.cloudPanel.open, .modal.open');
     if (c === 'red') { if (openP && openP.id === 'settingsPanel') openP.classList.remove('open'); else { if (openP) openP.classList.remove('open'); $('nxSettings').click(); } return; }
     if (openP) openP.classList.remove('open');
-    if (c === 'green') { $('tabGuide').click(); $('nowBtn').click(); }
-    if (c === 'yellow') $('tabLibrary').click();
-    if (c === 'blue') $('tabGuide').click();
+    if (c === 'green') { showTab('guide'); NX.goNow(); }
+    if (c === 'yellow') showTab('library');
+    if (c === 'blue') showTab('guide');
   }
   document.addEventListener('keydown', e => { const c = COLOUR[e.key] || COLOUR[e.keyCode]; if (!c) return; e.preventDefault(); goFull(); colourAction(c); }, true);
   document.querySelectorAll('#nxKeys span').forEach(s => s.addEventListener('click', e => { e.stopPropagation(); colourAction(s.dataset.c); }));
@@ -742,17 +736,15 @@
 
   // ── Wiring ──────────────────────────────────────────────────
   document.addEventListener('DOMContentLoaded', () => {
-    $('tabGuide').onclick = () => showTab('guide');
-    $('tabLibrary').onclick = () => showTab('library');
+    $('recBtn').onclick = () => showTab('library');
+    $('guideBtn').onclick = () => showTab('guide');
+    $('progCard').addEventListener('click', e => { if (e.target.id === 'progCard') closeCard(); });
     if (NX.tv) $('classicLink').href = 'classic-tv.html';
     $('nxSettings').onclick = () => { showSkyStatus(); chStatus(NX.chStatus ? NX.chStatus.split(' · ')[0] : 'not checked yet'); $('settingsPanel').classList.add('open'); };
     document.querySelectorAll('.cloudPanel .close').forEach(b => { if (!b.onclick) b.onclick = () => b.closest('.cloudPanel').classList.remove('open'); });
     $('settingsPanel').addEventListener('click', e => { if (e.target.id === 'manage' || e.target.id === 'servicesBtn' || e.target.id === 'signInBtn') $('settingsPanel').classList.remove('open'); if (e.target.id === 'refresh') { $('settingsPanel').classList.remove('open'); } }, true);
     document.querySelectorAll('.cloudPanel').forEach(p => p.addEventListener('click', e => { if (e.target === p) { p.classList.remove('open'); if (p.id === 'tileMenu') closeTileMenu(); } }));
-    $('earlier').onclick = () => { setWindow(startHour - 1); render(); };
-    $('later').onclick = () => { setWindow(startHour + 1); render(); };
-    document.querySelectorAll('.jump').forEach(b => b.onclick = () => { const hr = b.dataset.h === 'eve' ? defaultStart() : +b.dataset.h; setWindow(hr); NX.sel = null; render(); });
-    $('nowBtn').onclick = () => { const d = new Date(); selected = 0; setWindow(Math.floor((d.getHours() * 60 + d.getMinutes()) / 30) / 2); NX.sel = null; renderDays(); render(); };
+    $('nowBtn').onclick = () => NX.goNow();
     $('pairStart').onclick = startPair;
     if (!inApp() && !lgApp() && (NX.tv || isWebOS) && (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) {
       const fb = $('fullBtn'); fb.hidden = false;
@@ -769,7 +761,7 @@
     $('pairInput').addEventListener('keydown', e => { if (e.key === 'Enter') approvePair(); });
     $('loadMyChannels').onclick = async () => { $('loadMyChannels').textContent = 'Loading…'; await syncChannelsFromAccount(true); $('loadMyChannels').textContent = 'Load channels from my account'; };
     const hs = $('nxHours'); for (let hr = 6; hr <= 21; hr++) hs.add(new Option(pad(hr) + ':00', hr)); hs.value = String(defaultStart());
-    hs.onchange = () => { localStorage.setItem(WIN_KEY, hs.value); setWindow(+hs.value); render(); };
+    hs.onchange = () => { localStorage.setItem(WIN_KEY, hs.value); };
     renderDays();
     tickClock(); setInterval(tickClock, 15000); loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
     if (location.hash === '#library') showTab('library');
@@ -778,26 +770,31 @@
     setHdr(); addEventListener('resize', setHdr);
     addEventListener('scroll', () => { const y = scrollY, on = document.body.classList.contains('scrolled'); if (!on && y > 60) document.body.classList.add('scrolled'); else if (on && y < 8) document.body.classList.remove('scrolled'); }, { passive: true });
     let lastPhone = NX.phone();
-    addEventListener('resize', () => { const p = NX.phone(); if (p !== lastPhone) { lastPhone = p; setWindow(startHour); render(); } else sizeRows($('nxGrid')); });
+    addEventListener('resize', () => { const p = NX.phone(); if (p !== lastPhone) { lastPhone = p; keepHour(); NX.dayShown = null; render(); } else sizeRows($('nxGrid')); });
     // On a TV, start with the selected programme focused.
     if (NX.tv) { const t = setInterval(() => { const cur = NX.tiles.get(NX.sel); if (cur) { clearInterval(t); cur.el.focus(); document.documentElement.classList.add('remoteNav'); } }, 300); setTimeout(() => clearInterval(t), 20000); }
   });
 
-  // Remote: moving past the edge of the hours shown scrolls the guide earlier/later.
+  // Remote: Right past the last programme of the day goes on to the next day (Left: back to the day before).
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
     const a = document.activeElement; if (!a || !a.classList || !a.classList.contains('tile')) return;
     const cur = NX.tiles.get(a.dataset.k); if (!cur) return;
     const list = dayProgrammes(cur.ch), i = list.findIndex(p => p.start.getTime() === cur.p.start.getTime());
-    const key = dateKey(dateFor(selected));
-    const target = list[i + (e.key === 'ArrowRight' ? 1 : -1)]; if (!target) return;
-    const [ta, tb] = mins(target, key);
-    if (e.key === 'ArrowRight' && ta < endHour * 60) return;    // already on screen – normal movement
-    if (e.key === 'ArrowLeft' && tb > startHour * 60) return;
+    if (list[i + (e.key === 'ArrowRight' ? 1 : -1)]) return;                // normal movement within the day
+    const fwd = e.key === 'ArrowRight';
+    if (fwd && weekOffset === 0 && selected >= 6) return;
+    if (!fwd && weekOffset === 0 && selected === 0) return;
     e.preventDefault(); e.stopPropagation();
-    if (e.key === 'ArrowRight') { if (endHour >= 24) return; setWindow(Math.min(Math.floor(ta / 60), startHour + winLen() - 1)); }
-    else { if (startHour <= 0) return; setWindow(Math.max(Math.ceil(tb / 60) - winLen(), startHour - winLen() + 1)); }
-    NX.sel = tileKey(cur.ch, target); render();
-    const n = NX.tiles.get(NX.sel); if (n) n.el.focus({ preventScroll: true });
+    if (fwd) { if (selected < 6) selected++; else { weekOffset++; selected = 0; } }
+    else { if (selected > 0) selected--; else { weekOffset--; selected = 6; } }
+    NX.keepAt = fwd ? 0 : 23; NX.dayShown = null;
+    const after = () => {
+      const next = dayProgrammes(cur.ch); const tgt = fwd ? next[0] : next[next.length - 1];
+      NX.sel = tgt ? tileKey(cur.ch, tgt) : null; render();
+      const n = NX.tiles.get(NX.sel); if (n) { n.el.focus({ preventScroll: true }); n.el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    };
+    renderDays();
+    if (weekOffset !== NX.loadedWeek) { NX.loadedWeek = weekOffset; loadListings(); setTimeout(after, 1500); } else after();
   }, true);
 })();
