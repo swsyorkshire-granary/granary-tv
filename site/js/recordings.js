@@ -86,7 +86,7 @@
       }
     }
     const del = Rec.byStatus('deleted').length;
-    [['rec', 'Recorded'], ['recsched', 'Scheduled'], ['recdel', 'Deleted']].forEach(([k, l]) => {
+    [['rec', 'Recorded'], ['recsched', 'Scheduled'], ['recdel', 'Restore deleted']].forEach(([k, l]) => {
       if (k === 'recdel' && !del && NX.libFilter !== k) return;
       const c = h('button', 'chip recChip' + (NX.libFilter === k ? ' on' : ''), l); c.onclick = () => { NX.libFilter = k; NX.recSel = null; NX.recFolder = null; NX.ui.renderLibrary(); }; chips.append(c);
     });
@@ -203,12 +203,9 @@
       acts.append(h('div', 'okHint', NX.tv ? 'Press OK to see its recordings' : ''));
     } else if (it.kind === 'deleted') {
       const e = it.e, d = Rec.daysLeft(e);
-      text.append(h('div', 'meta', 'Deleted · ' + e.channel + ' · ' + fmtWhen(new Date(e.start)) + ' · removed for good in ' + (d <= 1 ? 'a day' : d + ' days')));
+      text.append(h('div', 'meta', 'Deleted · ' + e.channel + ' · ' + fmtWhen(new Date(e.start)) + ' · goes for good in ' + (d <= 1 ? 'a day' : d + ' days') + ' unless you restore it'));
       title.append(h('span', 'tag soon', 'DELETED')); text.append(title, h('p', 'desc', [e.subtitle, e.description].filter(Boolean).join(' – ')));
       const r = h('button', 'btn p', '↩ Restore to Recordings'); r.onclick = async () => { await Rec.restore(e.id); toast('Restored ' + cleanTitle(e.title)); }; acts.append(r);
-      const x = h('button', 'btn', '✕ Delete now'); let armed = false;
-      x.onclick = async () => { if (!armed) { armed = true; x.textContent = 'Press again – this can’t be undone'; return; } await Rec.purge(e.id); toast('Deleted for good: ' + cleanTitle(e.title)); };
-      acts.append(x);
     } else if (it.kind === 'entry') {
       const e = it.e;
       text.append(h('div', 'meta', e.channel + ' · ' + fmtWhen(new Date(e.start)) + '–' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (e.status === 'recording' ? ' · recording now' : '')));

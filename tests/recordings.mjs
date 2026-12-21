@@ -100,7 +100,8 @@ check(await page.locator('#libGrid .st').count() === 3, 'Undo puts it straight b
 await page.locator('.stWrap', { hasText: 'Episode 1' }).locator('.tileDel').click(); await page.waitForTimeout(300);
 await page.locator('#libChips .recBack').click(); await page.waitForTimeout(200);
 check(await page.locator('#libGrid .st').count() === 5 && await page.locator('#libChips .chip', { hasText: 'Recorded' }).count() === 1, '‹ Back returns to all recordings');
-await page.locator('#libChips .chip', { hasText: 'Deleted' }).click(); await page.waitForTimeout(200);
+await page.locator('#libChips .chip', { hasText: 'Restore deleted' }).click(); await page.waitForTimeout(200);
+check(!/Delete now/.test(await page.locator('#panel').textContent()), 'no Delete now – deleted shows go for good on their own after 7 days');
 check(await page.locator('#libGrid .st').count() === 1 && /7 days/.test(await page.textContent('#libGrid .st')), 'Deleted shows it, with 7 days to go');
 await page.locator('#panel .btn', { hasText: 'Restore' }).click(); await page.waitForTimeout(300);
 check(await page.evaluate(() => Rec.byStatus('deleted').length) === 0, 'Restore brings it back to Recordings');
