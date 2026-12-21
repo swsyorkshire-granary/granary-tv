@@ -5,7 +5,7 @@
   const params = new URLSearchParams(location.search);
   const UA = navigator.userAgent || '';
   const NX = {
-    tab: 'guide', sel: null, libSel: null, libFilter: 'all', groups: [], libKeys: new Map(), tiles: new Map(), libLoaded: false,
+    tab: 'guide', sel: null, libSel: null, libFilter: window.Rec && Rec.enabled ? 'rec' : 'all', groups: [], libKeys: new Map(), tiles: new Map(), libLoaded: false,
     tv: !!window.GranaryApp || !!window.GRANARY_FORCE_TV || params.has('tv') || /AFT|Web0S|webOS|SMART-TV|SmartTV|Tizen|BRAVIA|NetCast|HbbTV/i.test(UA),
     phone: () => matchMedia('(max-width:700px)').matches,
   };
@@ -85,7 +85,8 @@
         if (isLinked(p.title)) t.classList.add('lk');
         if (isToday && p.end <= now) t.classList.add('past');
         if (NX.sel === k) t.classList.add('sel');
-        t.dataset.k = k; const s = h('span', '', (isLinked(p.title) ? '🔗 ' : '') + p.title); t.append(s, h('small', '', NX.phone() ? fmtT(p.start) : fmtT(p.start) + '–' + fmtT(p.end)));
+        const rs = window.RecUI && RecUI.mark(ch, p); if (rs) t.classList.add('recd', 'rs-' + rs);
+        t.dataset.k = k; const s = h('span', '', (rs ? '● ' : '') + (isLinked(p.title) ? '🔗 ' : '') + p.title); t.append(s, h('small', '', NX.phone() ? fmtT(p.start) : fmtT(p.start) + '–' + fmtT(p.end)));
         t.title = p.title + ' · ' + fmtT(p.start) + '–' + fmtT(p.end);
         t.onclick = () => { selectTile(k, true); };
         t.onfocus = () => { if (NX.sel !== k) selectTile(k, false); };
@@ -98,6 +99,7 @@
     });
     if (!channels.length || (!count && Object.keys(dataByChannel).length)) g.append(h('div', 'empty', 'Nothing in these hours. Try Earlier or Later, or another day.'));
     sizeRows(g);
+    if (window.RecUI && count) RecUI.afterRender();
     $('windowLabel').textContent = pad(Math.floor(startHour)) + ':' + pad(Math.round(startHour % 1 * 60)) + ' – ' + (endHour >= 24 ? '24:00' : pad(Math.floor(endHour)) + ':' + pad(Math.round(endHour % 1 * 60)));
     $('earlier').disabled = startHour <= 0; $('later').disabled = endHour >= 24;
     $('nowBtn').hidden = !(weekOffset === 0);
@@ -247,6 +249,7 @@
     if (onNow) { const w = watchLiveBtn(ch); if (w) acts.append(w); }
     const service = providerForChannel(ch.display);
     acts.append(providerBtn(p.title, service, 'btn' + (acts.children.length ? '' : ' p')));
+    if (window.RecUI) RecUI.guideButtons(p, ch, acts);
     if (lib) {
       const on = lib.some(i => i.series_link), b = h('button', 'btn', on ? '🔗 Series: On' : '🔗 Series: Off');
       b.onclick = async () => { b.disabled = true; await granarySetSeriesLink(lib, !on); };
@@ -333,20 +336,26 @@
   }
   function shade(hex) { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.round(v * 0.55)); return 'rgb(' + f(n >> 16) + ',' + f(n >> 8 & 255) + ',' + f(n & 255) + ')'; }
   const TINTS = ['#e7f4f1', '#f1ecfd', '#eef1f5', '#fdeef0', '#f2f5ea', '#fdf3e3', '#e8f0fb', '#f5ecf4'];
+  function libChips(chips) {
+    const counts = { all: NX.groups.length, ready: NX.groups.filter(x => x.aired || x.onNow).length, soon: NX.groups.filter(x => !x.aired && !x.onNow).length, linked: NX.groups.filter(x => x.linked).length, new: NX.groups.filter(x => x.isNew).length };
+    [['all', window.Rec && Rec.enabled ? 'Saved shows' : 'All'], ['ready', '✓ Ready to watch'], ['soon', '⏰ Coming up'], ['linked', 'Series linked'], ['new', 'New episodes']].forEach(([k, l]) => {
+      if ((k === 'new' || k === 'soon') && !counts[k] && NX.libFilter !== k) return;
+      const c = h('button', 'chip' + (NX.libFilter === k ? ' on' : ''), l + ' ' + counts[k]); c.onclick = () => { NX.libFilter = k; renderLibrary(); }; chips.append(c);
+    });
+  }
   function renderLibrary() {
     const chips = $('libChips'), grid = $('libGrid'); chips.innerHTML = ''; grid.innerHTML = '';
+    const recOn = !!(window.RecUI && Rec.enabled);
+    if (!recOn && window.RecUI && RecUI.isRecFilter(NX.libFilter)) NX.libFilter = 'all';
+    if (recOn) RecUI.chips(chips);
+    if (recOn && RecUI.isRecFilter(NX.libFilter)) { chips.hidden = false; if (currentUser) libChips(chips); RecUI.renderGrid(grid); return; }
     if (!currentUser) {
-      chips.hidden = true; const e = h('div', 'libEmpty'); e.append(h('div', '', 'Sign in to see your library on this device.'));
+      chips.hidden = !recOn; const e = h('div', 'libEmpty'); e.append(h('div', '', 'Sign in to see your library on this device.'));
       const b = h('button', 'btn p', 'Sign in'); b.onclick = openAuth; e.append(b); grid.append(e);
       if (NX.tab === 'library') $('panel').innerHTML = '';
       return;
     }
-    chips.hidden = false;
-    const counts = { all: NX.groups.length, ready: NX.groups.filter(x => x.aired || x.onNow).length, soon: NX.groups.filter(x => !x.aired && !x.onNow).length, linked: NX.groups.filter(x => x.linked).length, new: NX.groups.filter(x => x.isNew).length };
-    [['all', 'All'], ['ready', '✓ Ready to watch'], ['soon', '⏰ Coming up'], ['linked', 'Series linked'], ['new', 'New episodes']].forEach(([k, l]) => {
-      if ((k === 'new' || k === 'soon') && !counts[k] && NX.libFilter !== k) return;
-      const c = h('button', 'chip' + (NX.libFilter === k ? ' on' : ''), l + ' ' + counts[k]); c.onclick = () => { NX.libFilter = k; renderLibrary(); }; chips.append(c);
-    });
+    chips.hidden = false; libChips(chips);
     const list = sortedGroups();
     if (!NX.groups.length) { grid.append(h('div', 'libEmpty', 'Your library is empty. Pick a programme in the Guide and choose ＋ Library.')); if (NX.tab === 'library') $('panel').innerHTML = ''; return; }
     if (!list.length) grid.append(h('div', 'libEmpty', 'Nothing here yet.'));
@@ -515,7 +524,9 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.0.63';
+  NX.version = '2.1.0';
+  NX.ui = { h, toast, badgeFor, shade, fmtWhen, fmtT, fmtDay, closeBtn, render: () => render(), renderLibrary: () => renderLibrary(),
+    guidePanel: () => { const c = NX.tiles.get(NX.sel); if (c && NX.tab === 'guide') showGuidePanel(c); } };
   // ── Full screen in a TV's own browser (LG webOS etc.): hides the address bar ──
   const isWebOS = /web0s|webos|netcast/i.test(navigator.userAgent);
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;

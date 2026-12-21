@@ -1,0 +1,290 @@
+// Granary TV – recording screens: Record buttons in the Guide, the recordings part of the Library, and the player.
+// Uses window.Rec (recorder.js) for the data and NX.ui (next.js) for the shared look.
+(function () {
+  const RecUI = window.RecUI = {};
+  const U = () => window.NX && NX.ui;
+  const $id = id => document.getElementById(id);
+  const fmtLen = ms => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + ' min'; };
+  const clock = s => { s = Math.max(0, Math.floor(s || 0)); const hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = s % 60; return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(ss).padStart(2, '0'); };
+  const cleanTitle = t => String(t || '').replace(/^\s*(new|live)\s*:\s*/i, '');
+  const artFor = title => {
+    try { const k = granaryNormaliseTitle(cleanTitle(title)), m = granaryMetadataByTitle[k]; return m && m.match_status === 'matched' && m.image_url ? m.image_url : ''; } catch (e) { return ''; }
+  };
+
+  // Redraw whatever is showing when recordings change, keeping the remote's place in the panel.
+  Rec.onChange(() => {
+    if (!window.NX || !NX.ui) return;
+    const a = document.activeElement, inPanel = a && $id('panel') && $id('panel').contains(a);
+    const btns = inPanel ? [...$id('panel').querySelectorAll('button,a')] : [], idx = btns.indexOf(a);
+    if (NX.tab === 'guide') { NX.ui.render(); if (inPanel) NX.ui.guidePanel(); }
+    else { NX.ui.renderLibrary(); if (inPanel && RecUI.isRecFilter(NX.libFilter)) RecUI.panel(); }
+    if (inPanel && idx >= 0) { const nb = [...$id('panel').querySelectorAll('button,a')]; const t = nb[Math.min(idx, nb.length - 1)]; if (t) t.focus({ preventScroll: true }); }
+  });
+
+  // ── Guide ───────────────────────────────────────────────────────────
+  // Demo: once the guide has listings, put the coming showings of followed series on the list (TVHeadend does this itself).
+  let fillT = null;
+  RecUI.afterRender = () => { if (!Rec.demo || fillT) return; fillT = setTimeout(() => { Rec.fillSeries().finally(() => { setTimeout(() => { fillT = null; }, 30000); }); }, 300); };
+  RecUI.mark = (ch, p) => { if (!Rec.enabled) return null; const e = Rec.find(ch.display, p.start); return e ? e.status : null; };
+  RecUI.guideButtons = function (p, ch, acts) {
+    if (!Rec.enabled || !Rec.canRecord(ch.display)) return;
+    const { h, toast, fmtWhen } = U(), now = new Date(), e = Rec.find(ch.display, p.start), ser = Rec.isSeries(p.title);
+    if (p.end <= now && !e) return;
+    let b;
+    if (e && e.status === 'recording') { b = h('button', 'btn rec on', '▶ Watch from the start'); b.title = 'It’s recording now'; b.onclick = () => RecUI.play(e); }
+    else if (e && e.status === 'completed') { b = h('button', 'btn rec on', '▶ Play recording'); b.onclick = () => RecUI.play(e); }
+    else if (e) {
+      b = h('button', 'btn rec on', '● Will record ✓'); b.title = 'Press to cancel this recording';
+      b.onclick = async () => { b.disabled = true; await Rec.cancel(e.id); toast('Cancelled recording ' + cleanTitle(p.title), 'Undo', () => Rec.record(p, ch)); };
+    } else {
+      b = h('button', 'btn rec', '● Record');
+      b.onclick = async () => { b.disabled = true; try { await Rec.record(p, ch); toast('● Will record ' + cleanTitle(p.title) + ' · ' + fmtWhen(p.start)); } catch (err) { toast('Could not set the recording: ' + err.message); b.disabled = false; } };
+    }
+    acts.append(b);
+    if (p.end <= now) return;
+    const s = h('button', 'btn rec' + (ser ? ' on' : ''), ser ? '●● Series recording ✓' : '●● Record series');
+    s.title = ser ? 'Every episode is being recorded. Press to stop.' : 'Record every episode, whenever it’s on';
+    s.onclick = async () => {
+      s.disabled = true;
+      try {
+        if (ser) { await Rec.stopSeries(p.title, true); toast('Stopped recording ' + cleanTitle(p.title) + ' – recordings already made are kept', 'Undo', () => Rec.recordSeries(p, ch)); }
+        else { const n = await Rec.recordSeries(p, ch); toast('●● Recording every episode of ' + cleanTitle(p.title) + (n ? ' · ' + (n + 1) + ' showings set so far' : '')); }
+      } catch (err) { toast('Could not set the series recording: ' + err.message); s.disabled = false; }
+    };
+    acts.append(s);
+  };
+
+  // ── Library ─────────────────────────────────────────────────────────
+  const FILTERS = ['rec', 'recnow', 'recsched', 'recseries'];
+  RecUI.isRecFilter = f => FILTERS.includes(f);
+  function groups() {
+    const map = new Map();
+    Rec.byStatus('completed').concat(Rec.byStatus('failed')).forEach(e => { const k = Rec.seriesKey(e.title); if (!map.has(k)) map.set(k, []); map.get(k).push(e); });
+    return [...map.entries()].map(([key, eps]) => {
+      eps.sort((a, b) => b.start - a.start);
+      return { key, title: cleanTitle(eps[0].title), eps, channel: eps[0].channel, newest: eps[0].start, unwatched: eps.filter(x => !x.watched).length, linked: Rec.isSeries(eps[0].title) };
+    }).sort((a, b) => b.newest - a.newest);
+  }
+  RecUI.chips = function (chips) {
+    if (!Rec.enabled) return;
+    const { h } = U(), n = { rec: groups().length, recnow: Rec.byStatus('recording').length, recsched: Rec.byStatus('scheduled').length, recseries: Rec.seriesList().length };
+    [['rec', '📼 Recorded'], ['recnow', '● Recording now'], ['recsched', '⏰ Will record'], ['recseries', '●● Series']].forEach(([k, l]) => {
+      if ((k === 'recnow' || k === 'recseries') && !n[k] && NX.libFilter !== k) return;
+      const c = h('button', 'chip recChip' + (NX.libFilter === k ? ' on' : ''), l + ' ' + n[k]); c.onclick = () => { NX.libFilter = k; NX.recSel = null; NX.ui.renderLibrary(); }; chips.append(c);
+    });
+    chips.append(h('span', 'chipGap'));
+  };
+  function items(f) {
+    if (f === 'rec') return groups().map(g => ({ key: 'g:' + g.key, kind: 'group', g, title: g.title, channel: g.channel }));
+    if (f === 'recnow') return Rec.byStatus('recording').sort((a, b) => a.start - b.start).map(e => ({ key: 'e:' + e.id, kind: 'entry', e, title: cleanTitle(e.title), channel: e.channel }));
+    if (f === 'recsched') return Rec.byStatus('scheduled').sort((a, b) => a.start - b.start).map(e => ({ key: 'e:' + e.id, kind: 'entry', e, title: cleanTitle(e.title), channel: e.channel }));
+    return Rec.seriesList().map(s => ({ key: 's:' + s.key, kind: 'series', s, title: s.title, channel: s.channel }));
+  }
+  RecUI.renderGrid = function (grid) {
+    const { h, badgeFor, shade, fmtWhen } = U(), f = NX.libFilter, list = items(f);
+    if (Rec.error) grid.append(h('div', 'libEmpty', '⚠ Can’t reach the recorder: ' + Rec.error));
+    if (!list.length) {
+      grid.append(h('div', 'libEmpty', { rec: 'No recordings yet. In the Guide, pick a programme on BBC, ITV, Channel 4 or 5 and press ● Record.', recnow: 'Nothing is recording right now.', recsched: 'Nothing set to record. Pick a programme in the Guide and press ● Record.', recseries: 'No series recordings. In the Guide, press ●● Record series on a programme.' }[f]));
+      if (NX.tab === 'library') $id('panel').innerHTML = '';
+      return;
+    }
+    if (!list.some(x => x.key === NX.recSel)) NX.recSel = list[0].key;
+    const wasTile = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('st');
+    list.forEach(it => {
+      const t = h('button', 'st recTile' + (it.key === NX.recSel ? ' sel' : '')); t.dataset.k = it.key;
+      const art = h('div', 'art'); art.append(h('span', '', String(it.channel || '').replace(/\s+HD$/i, '')));
+      const img = artFor(it.title);
+      if (img) { art.style.backgroundImage = 'url("' + img + '")'; art.classList.add('img'); }
+      else { const bd = badgeFor(it.channel); art.classList.add('ph'); art.style.background = 'linear-gradient(135deg,' + bd.col + ',' + shade(bd.col) + ')'; art.append(h('i', 'phBadge', bd.label)); }
+      const sm = h('small');
+      if (it.kind === 'group') {
+        const g = it.g; art.append(h('em', 'state ' + (g.unwatched ? 'recnew' : 'ready'), g.unwatched ? '📼 ' + g.unwatched + ' NEW' : '📼 RECORDED'));
+        sm.textContent = (g.eps.length === 1 ? '1 recording' : g.eps.length + ' recordings') + ' · latest ' + fmtWhen(new Date(g.newest));
+      } else if (it.kind === 'entry') {
+        const e = it.e; art.append(h('em', 'state ' + (e.status === 'recording' ? 'live' : 'soon'), e.status === 'recording' ? '● RECORDING' : '⏰ ' + fmtWhen(new Date(e.start)).toUpperCase()));
+        sm.textContent = e.status === 'recording' ? 'Recording until ' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : e.channel + ' · ' + fmtLen(e.stop - e.start) + (e.series ? ' · series' : '');
+      } else {
+        const up = Rec.byStatus('scheduled').filter(e => Rec.seriesKey(e.title) === it.s.key).length;
+        art.append(h('em', 'state soon', '●● SERIES')); sm.textContent = up ? up + ' showing' + (up === 1 ? '' : 's') + ' set to record' : 'Waiting for the next showing';
+      }
+      t.append(art, h('b', '', it.title), sm);
+      t.onclick = e => {
+        // (a mouse click focuses the tile first, which already selected it – that still counts as the first press)
+        if (NX.recSel !== it.key || NX.phone() || (e.detail > 0 && Date.now() - (t._selAt || 0) < 500)) { select(it.key, true); t._selAt = 0; return; }
+        // Pressed again: play (iPad) or move to the panel's buttons (remote)
+        if (it.kind === 'group' && !(NX.tv || e.detail === 0)) { const ep = it.g.eps.find(x => !x.watched) || it.g.eps[0]; RecUI.play(ep); return; }
+        if (it.kind === 'entry' && it.e.status === 'recording' && !(NX.tv || e.detail === 0)) { RecUI.play(it.e); return; }
+        const first = $id('panel').querySelector('.eps .epPlay') || $id('panel').querySelector('.acts button'); if (first) first.focus();
+      };
+      t.onfocus = () => { if (NX.recSel !== it.key) { select(it.key, false); t._selAt = Date.now(); } };
+      grid.append(t);
+    });
+    const shown = [...$id('panel').querySelectorAll('.recPanel')].some(x => x.dataset.k === NX.recSel);
+    if (NX.tab === 'library') { if (!shown || !$id('panel').contains(document.activeElement)) RecUI.panel(); if (wasTile) { const el = grid.querySelector('.st.sel'); if (el) el.focus({ preventScroll: true }); } }
+  };
+  function select(k, activate) {
+    NX.recSel = k; $id('libGrid').querySelectorAll('.st').forEach(e => e.classList.toggle('sel', e.dataset.k === k));
+    RecUI.panel();
+    if (activate && NX.phone()) $id('panel').classList.add('open');
+  }
+  RecUI.panel = function () {
+    const { h, toast, fmtWhen, closeBtn } = U(), panel = $id('panel'), it = items(NX.libFilter).find(x => x.key === NX.recSel);
+    if (!it) { panel.innerHTML = ''; return; }
+    const text = h('div', 'infoText recPanel'), acts = h('div', 'acts'), title = h('h1', '', it.title); text.dataset.k = it.key;
+    if (it.kind === 'group') {
+      const g = it.g;
+      text.append(h('div', 'meta', g.eps.length + (g.eps.length === 1 ? ' recording' : ' recordings') + ' · ' + g.channel + (g.unwatched ? ' · ' + g.unwatched + ' not watched' : '')));
+      if (g.linked) title.append(h('span', 'tag link', 'SERIES RECORDING'));
+      text.append(title);
+      const eps = h('div', 'eps');
+      g.eps.forEach(ep => {
+        const row = h('div', 'ep' + (ep.watched ? ' seen' : ''));
+        const pb = h('button', 'epPlay');
+        pb.append(h('b', '', (ep.watched ? '✓ ' : '▶ ') + (ep.subtitle || fmtWhen(new Date(ep.start)))),
+          h('small', '', fmtWhen(new Date(ep.start)) + ' · ' + ep.channel + ' · ' + fmtLen(ep.stop - ep.start) + (ep.resumeAt && !ep.watched ? ' · stopped at ' + clock(ep.resumeAt) : '') + (ep.status === 'failed' ? ' · ⚠ recording had a problem' : '')));
+        if (ep.description) pb.title = ep.description;
+        pb.onclick = () => RecUI.play(ep);
+        const del = h('button', 'epDel', '🗑'); del.setAttribute('aria-label', 'Delete ' + (ep.subtitle || 'this recording'));
+        let armed = false;
+        del.onclick = async () => {
+          if (!armed) { armed = true; del.textContent = 'Delete?'; del.classList.add('armed'); setTimeout(() => { armed = false; if (del.isConnected) { del.textContent = '🗑'; del.classList.remove('armed'); } }, 4000); return; }
+          await Rec.remove(ep.id); toast('Deleted ' + g.title + (ep.subtitle ? ' – ' + ep.subtitle : ''));
+        };
+        row.append(pb, del); eps.append(row);
+      });
+      text.append(eps);
+      if (g.unwatched) { const mw = h('button', 'btn', '✓ Mark all watched'); mw.onclick = () => g.eps.forEach(ep => Rec.setWatched(ep.id, true)); acts.append(mw); }
+    } else if (it.kind === 'entry') {
+      const e = it.e;
+      text.append(h('div', 'meta', e.channel + ' · ' + fmtWhen(new Date(e.start)) + '–' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (e.status === 'recording' ? ' · recording now' : '')));
+      if (e.status === 'recording') title.append(h('span', 'tag rec', '● RECORDING')); else title.append(h('span', 'tag soon', 'WILL RECORD'));
+      text.append(title, h('p', 'desc', [e.subtitle, e.description].filter(Boolean).join(' – ')));
+      if (e.status === 'recording') { const w = h('button', 'btn p', '▶ Watch from the start'); w.onclick = () => RecUI.play(e); acts.append(w); }
+      const c = h('button', 'btn', e.status === 'recording' ? '■ Stop recording' : '✕ Don’t record'); let armed = false;
+      c.onclick = async () => { if (!armed) { armed = true; c.textContent = 'Press again to confirm'; return; } await Rec.cancel(e.id); toast((e.status === 'recording' ? 'Stopped ' : 'Won’t record ') + cleanTitle(e.title)); };
+      acts.append(c);
+      if (Rec.isSeries(e.title)) { const s = h('button', 'btn', '●● Stop series recording'); s.onclick = async () => { await Rec.stopSeries(e.title, true); toast('Stopped recording ' + cleanTitle(e.title)); }; acts.append(s); }
+    } else {
+      const up = Rec.byStatus('scheduled').filter(e => Rec.seriesKey(e.title) === it.s.key).sort((a, b) => a.start - b.start);
+      text.append(h('div', 'meta', 'Series recording · every episode' + (up[0] ? ' · next ' + fmtWhen(new Date(up[0].start)) + ' on ' + up[0].channel : '')));
+      title.append(h('span', 'tag link', 'SERIES RECORDING')); text.append(title);
+      text.append(h('p', 'desc', up.length ? up.map(e => fmtWhen(new Date(e.start)) + ' · ' + e.channel).join('\n') : 'No showings in the guide yet. It will record them as soon as they appear.'));
+      const s = h('button', 'btn', '●● Stop series recording'); let armed = false;
+      s.onclick = async () => { if (!armed) { armed = true; s.textContent = 'Press again – recordings already made are kept'; return; } await Rec.stopSeries(it.s.title, true); toast('Stopped recording ' + it.s.title); };
+      acts.append(s);
+    }
+    panel.innerHTML = ''; panel.append(closeBtn(), text, acts);
+  };
+
+  // ── Player ──────────────────────────────────────────────────────────
+  let P = null, cur = null, hls = null, hideT = null, saveT = null;
+  function build() {
+    const { h } = U();
+    P = h('div', 'cloudPanel player'); P.id = 'recPlayer';
+    P.innerHTML = '<video playsinline webkit-playsinline preload="auto"></video>' +
+      '<div class="pTop"><b class="pTitle"></b><span class="pSub"></span></div>' +
+      '<div class="pMsg"></div>' +
+      '<div class="pBottom"><div class="pBar"><i></i></div><div class="pTimes"><span class="pNow">0:00</span><span class="pLen"></span></div>' +
+      '<div class="pBtns"><button class="pb" data-a="back">⟲ 30s</button><button class="pb pp" data-a="toggle">❚❚ Pause</button><button class="pb" data-a="fwd">30s ⟳</button>' +
+      '<button class="pb" data-a="skip">⏭ Skip 2 min</button><button class="pb" data-a="restart" hidden>⏮ Start again</button><button class="pb close" data-a="close">✕ Close</button></div></div>';
+    document.body.append(P);
+    const v = P.querySelector('video');
+    P.querySelectorAll('.pb').forEach(b => b.onclick = () => act(b.dataset.a));
+    P.querySelector('.pBar').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); if (v.duration) v.currentTime = (e.clientX - r.left) / r.width * dur(); wake(); };
+    v.addEventListener('timeupdate', tick); v.addEventListener('play', tick); v.addEventListener('pause', tick);
+    v.addEventListener('ended', () => { if (cur && cur.status === 'completed') Rec.setWatched(cur.id, true); msg('Finished'); wake(true); });
+    v.addEventListener('error', () => fail('this screen couldn’t play it (' + (v.error ? 'code ' + v.error.code : 'unknown') + ')'));
+    v.onclick = () => act('toggle');
+    P.addEventListener('pointermove', () => wake()); P.addEventListener('keydown', () => wake(), true);
+    document.addEventListener('keydown', keys, true);
+  }
+  const vid = () => P.querySelector('video');
+  const dur = () => { const v = vid(); return isFinite(v.duration) && v.duration > 0 ? v.duration : (v.seekable && v.seekable.length ? v.seekable.end(v.seekable.length - 1) : 0); };
+  function msg(t) { const m = P.querySelector('.pMsg'); m.textContent = t || ''; m.classList.toggle('show', !!t); if (t) setTimeout(() => { if (m.textContent === t) m.classList.remove('show'); }, 4000); }
+  function fail(why) { msg('⚠ Can’t play: ' + why); wake(true); }
+  function wake(stay) {
+    P.classList.add('awake'); clearTimeout(hideT);
+    if (!stay) hideT = setTimeout(() => { if (P && !vid().paused) P.classList.remove('awake'); }, 4500);
+  }
+  function tick() {
+    const v = vid(), d = dur();
+    P.querySelector('.pNow').textContent = clock(v.currentTime);
+    P.querySelector('.pLen').textContent = d ? clock(d) + (cur && cur.status === 'recording' ? ' so far' : '') : '';
+    P.querySelector('.pBar i').style.width = d ? Math.min(100, v.currentTime / d * 100) + '%' : '0';
+    P.querySelector('.pp').textContent = v.paused ? '▶ Play' : '❚❚ Pause';
+    if (cur && d && cur.status === 'completed' && v.currentTime / d > 0.92 && !cur.watched) { cur.watched = true; Rec.setWatched(cur.id, true); }
+  }
+  function act(a) {
+    const v = vid(); wake();
+    if (a === 'toggle') { if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); }
+    else if (a === 'back') v.currentTime = Math.max(0, v.currentTime - 30);
+    else if (a === 'fwd') v.currentTime = Math.min(dur() - 1, v.currentTime + 30);
+    else if (a === 'skip') { v.currentTime = Math.min(dur() - 1, v.currentTime + 120); msg('Skipped 2 minutes'); }
+    else if (a === 'restart') { v.currentTime = 0; P.querySelector('[data-a=restart]').hidden = true; }
+    else if (a === 'close') RecUI.close();
+  }
+  function keys(e) {
+    if (!P || !P.classList.contains('open')) return;
+    const k = e.key, c = e.keyCode;
+    const map = { MediaPlayPause: 'toggle', MediaPlay: 'toggle', MediaPause: 'toggle', MediaRewind: 'back', MediaFastForward: 'fwd', MediaTrackNext: 'skip', MediaStop: 'close' };
+    const byCode = { 415: 'toggle', 19: 'toggle', 412: 'back', 417: 'fwd', 413: 'close', 179: 'toggle', 227: 'back', 228: 'fwd' };
+    const a = map[k] || byCode[c] || (k === ' ' && document.activeElement === document.body ? 'toggle' : null);
+    if (a) { e.preventDefault(); e.stopPropagation(); act(a); return; }
+    if (!P.classList.contains('awake') && /^Arrow|Enter/.test(k)) { e.preventDefault(); e.stopPropagation(); wake(); const f = P.querySelector('.pp'); if (f) f.focus(); }
+  }
+  function loadHlsJs() {
+    if (window.Hls) return Promise.resolve();
+    return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js'; s.onload = ok; s.onerror = () => no(new Error('could not load the stream player')); document.head.append(s); });
+  }
+  RecUI.play = async function (e) {
+    if (!P) build();
+    cur = e; const v = vid();
+    P.querySelector('.pTitle').textContent = cleanTitle(e.title);
+    P.querySelector('.pSub').textContent = [e.subtitle, e.channel, U().fmtWhen(new Date(e.start))].filter(Boolean).join(' · ') + (e.status === 'recording' ? ' · still recording' : '') + (Rec.demo ? ' · demo picture' : '');
+    P.querySelector('[data-a=restart]').hidden = true; msg('');
+    P.classList.add('open'); wake();
+    setTimeout(() => { const f = P.querySelector('.pp'); if (f) f.focus(); }, 30);
+    if (hls) { hls.destroy(); hls = null; }
+    const src = Rec.source(e);
+    try {
+      if (src.type === 'hls' && !v.canPlayType('application/vnd.apple.mpegurl')) {
+        await loadHlsJs(); if (!window.Hls || !Hls.isSupported()) throw new Error('this browser can’t play streams');
+        hls = new Hls(); hls.loadSource(src.url); hls.attachMedia(v);
+        hls.on(Hls.Events.ERROR, (ev, d) => { if (d.fatal) fail(d.details); });
+      } else v.src = src.url;
+    } catch (err) { fail(err.message); return; }
+    const resume = e.resumeAt && e.status === 'completed' ? e.resumeAt : 0;
+    v.addEventListener('loadedmetadata', function once() {
+      v.removeEventListener('loadedmetadata', once);
+      if (resume > 20 && (!dur() || resume < dur() - 30)) { v.currentTime = resume; msg('Carrying on from ' + clock(resume)); P.querySelector('[data-a=restart]').hidden = false; }
+    });
+    const p = v.play(); if (p && p.catch) p.catch(() => { tick(); wake(true); });
+    clearInterval(saveT); saveT = setInterval(() => { if (cur && !v.paused) Rec.savePos(cur.id, v.currentTime); }, 5000);
+  };
+  RecUI.close = function () {
+    if (!P) return; const v = vid();
+    if (cur) { const d = dur(); Rec.savePos(cur.id, d && v.currentTime > d - 30 ? 0 : v.currentTime); }
+    clearInterval(saveT); v.pause();
+    if (hls) { hls.destroy(); hls = null; }
+    v.removeAttribute('src'); try { v.load(); } catch (e) {}
+    P.classList.remove('open', 'awake'); cur = null;
+    if (window.NX && NX.ui) { if (NX.tab === 'library') NX.ui.renderLibrary(); else NX.ui.render(); }
+  };
+
+  // ── Settings ────────────────────────────────────────────────────────
+  RecUI.settings = function () {
+    const list = document.querySelector('#settingsPanel .settingsList'); if (!list || $id('recSetting')) return;
+    const b = document.createElement('button'); b.id = 'recSetting';
+    const label = () => { b.textContent = 'Recordings: ' + ({ off: 'Off', demo: 'Demo (sample recordings)', server: 'Home recorder' + (Rec.serverUrl ? ' (' + Rec.serverUrl.replace(/^https?:\/\//, '') + ')' : '') }[Rec.mode] || Rec.mode); };
+    b.onclick = () => {
+      const next = { off: 'demo', demo: 'off', server: 'off' }[Rec.mode] || 'off';
+      Rec.setMode(next); label();
+      if (next === 'demo' && window.NX) { NX.libFilter = 'rec'; }
+      if (NX.ui) { NX.ui.toast(next === 'demo' ? 'Recordings demo on – try ● Record in the Guide, and 📼 Recorded in the Library' : 'Recordings hidden'); }
+    };
+    label();
+    const sky = $id('skyStatus'); list.insertBefore(b, sky || null);
+  };
+  document.addEventListener('DOMContentLoaded', () => RecUI.settings());
+  if (document.readyState !== 'loading') RecUI.settings();
+})();
