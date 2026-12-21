@@ -68,7 +68,7 @@ check(await page.evaluate(() => !Rec.canRecord('Sky Atlantic') && Rec.canRecord(
 const sched = await page.evaluate(() => Rec.byStatus('scheduled').length);
 // Recordings page
 await page.click('#recBtn'); await page.waitForTimeout(500);
-check(await page.locator('#libChips .chip.on', { hasText: 'Recorded' }).count() === 1 && await page.locator('#libChips .chip').count() === 2, 'Recordings opens on Recorded, with just Recorded / Scheduled');
+check(await page.locator('#libChips .chip.on', { hasText: /^Recorded$/ }).count() === 1 && await page.locator('#libChips .chip', { hasText: /^Scheduled$/ }).count() === 1 && await page.locator('#libChips .chip').count() === 2, 'Recordings opens on Recorded, with just Recorded / Scheduled (no counts)');
 const tiles = await page.locator('#libGrid .st').allTextContents();
 check(tiles.length === 5 && /Vera/.test(tiles.join()) && /University Challenge/.test(tiles.join()), 'recordings grouped by programme: ' + tiles.length);
 check(await page.locator('#libGrid .st', { hasText: 'Vera' }).locator('.sdot').count() === 1 && await page.locator('#libGrid .st', { hasText: 'Gogglebox' }).locator('.sdot').count() === 0, 'series-link dot on Vera only');
@@ -85,8 +85,8 @@ await page.locator('#panel .epDel.armed').click(); await page.waitForTimeout(300
 check(await page.locator('#panel .ep').count() === before - 1, 'second press deletes the recording');
 await page.locator('#libChips .chip', { hasText: 'Scheduled' }).click(); await page.waitForTimeout(200);
 check(await page.locator('#libGrid .st').count() === sched, 'Scheduled lists what will record: ' + sched);
-await page.click('#guideBtn'); await page.waitForTimeout(300);
-check(!(await page.isHidden('#guideView')), '‹ Guide goes back to the guide');
+await page.click('#recBtn'); await page.waitForTimeout(300);
+check(!(await page.isHidden('#guideView')), 'the big tile (now ‹ Guide) goes back to the guide');
 await page.click('#nxSettings');
 check(/Recordings: Demo/.test(await page.textContent('#recSetting')), 'Settings shows Recordings: Demo');
 check(page.errs.length === 0, 'no page errors ' + page.errs.join(' | '));

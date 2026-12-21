@@ -5,7 +5,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Granary TV"><meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/next.css?v=63">
+<link rel="stylesheet" href="css/next.css?v=64">
 </head><body class="nx">
 <header class="top">
   <div class="logo">Granary<i>.</i>tv</div>
@@ -17,14 +17,15 @@
 
 <main>
   <section id="panel" class="info" aria-live="polite"></section>
+  <button id="recBtn" class="recTileBig"><b>📼</b><span>Recordings</span></button>
   <section id="guideView">
-    <div class="gbar"><div class="days" id="nxDays"></div><button id="nowBtn" class="gNow">Now</button><button id="recBtn" class="recBtn">📼 Recordings</button></div>
+    <div class="gbar"><div class="days" id="nxDays"></div><button id="nowBtn" class="gNow">Now</button></div>
     <div class="grid" id="nxGrid"><div class="loading">Loading the guide…</div></div>
     <div class="gridBar"><span class="status" id="status"></span></div>
     <div class="notice" id="notice"></div>
   </section>
   <section id="libraryView" hidden>
-    <div class="gbar"><button id="guideBtn" class="recBtn back">‹ Guide</button><h2 class="recHead">Recordings</h2><div class="chips" id="libChips"></div></div>
+    <div class="gbar"><div class="chips" id="libChips"></div></div>
     <div class="lib" id="libGrid"></div>
   </section>
   <!-- Programme details: Record / Series Link -->
@@ -111,7 +112,7 @@
 <script>window.GRANARY_FORCE_TV=true</script>
 <script src="js/qr.js?v=1"></script>
 <script src="js/recorder.js?v=1"></script>
-<script src="js/next.js?v=65"></script>
-<script src="js/recordings.js?v=2"></script>
+<script src="js/next.js?v=66"></script>
+<script src="js/recordings.js?v=3"></script>
 <script src="js/tvnav.js?v=33"></script>
 </body></html>

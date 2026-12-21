@@ -71,9 +71,9 @@
   }
   RecUI.chips = function (chips) {
     if (!Rec.enabled) return;
-    const { h } = U(), n = { rec: groups().length, recsched: Rec.byStatus('scheduled').length };
+    const { h } = U();
     [['rec', 'Recorded'], ['recsched', 'Scheduled']].forEach(([k, l]) => {
-      const c = h('button', 'chip recChip' + (NX.libFilter === k ? ' on' : ''), l + ' ' + n[k]); c.onclick = () => { NX.libFilter = k; NX.recSel = null; NX.ui.renderLibrary(); }; chips.append(c);
+      const c = h('button', 'chip recChip' + (NX.libFilter === k ? ' on' : ''), l); c.onclick = () => { NX.libFilter = k; NX.recSel = null; NX.ui.renderLibrary(); }; chips.append(c);
     });
   };
   function items(f) {
@@ -157,7 +157,6 @@
         row.append(pb, del); eps.append(row);
       });
       text.append(eps);
-      if (g.unwatched) { const mw = h('button', 'btn', '✓ Mark all watched'); mw.onclick = () => g.eps.forEach(ep => Rec.setWatched(ep.id, true)); acts.append(mw); }
     } else if (it.kind === 'entry') {
       const e = it.e;
       text.append(h('div', 'meta', e.channel + ' · ' + fmtWhen(new Date(e.start)) + '–' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (e.status === 'recording' ? ' · recording now' : '')));

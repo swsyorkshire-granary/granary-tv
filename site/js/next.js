@@ -476,6 +476,7 @@
     NX.tab = tab; $('panel').classList.remove('open');
     $('progCard').classList.remove('open');
     $('guideView').hidden = tab !== 'guide'; $('libraryView').hidden = tab !== 'library';
+    $('recBtn').innerHTML = tab === 'library' ? '<b>‹</b><span>Guide</span>' : '<b>📼</b><span>Recordings</span>'; $('recBtn').classList.toggle('toGuide', tab === 'library');
     if (tab === 'guide') { render(); const c = NX.tiles.get(NX.sel); if (c && (NX.tv || document.documentElement.classList.contains('remoteNav'))) c.el.focus({ preventScroll: true }); }
     else { NX.libFilter = 'rec'; renderLibrary(); const f = $('libGrid').querySelector('.st.sel') || $('libGrid').querySelector('button'); if (f && (NX.tv || document.documentElement.classList.contains('remoteNav'))) f.focus({ preventScroll: true }); }
     try { history.replaceState(null, '', tab === 'library' ? '#library' : location.pathname + location.search); } catch (e) {}
@@ -518,7 +519,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.2.0';
+  NX.version = '2.3.0';
   NX.ui = { h, toast, badgeFor, shade, fmtWhen, fmtT, fmtDay, closeBtn, render: () => render(), renderLibrary: () => renderLibrary(),
     guidePanel: () => { const c = NX.tiles.get(NX.sel); if (c && NX.tab === 'guide') showGuidePanel(c); } };
   // ── Full screen in a TV's own browser (LG webOS etc.): hides the address bar ──
@@ -736,8 +737,7 @@
 
   // ── Wiring ──────────────────────────────────────────────────
   document.addEventListener('DOMContentLoaded', () => {
-    $('recBtn').onclick = () => showTab('library');
-    $('guideBtn').onclick = () => showTab('guide');
+    $('recBtn').onclick = () => showTab(NX.tab === 'library' ? 'guide' : 'library');
     $('progCard').addEventListener('click', e => { if (e.target.id === 'progCard') closeCard(); });
     if (NX.tv) $('classicLink').href = 'classic-tv.html';
     $('nxSettings').onclick = () => { showSkyStatus(); chStatus(NX.chStatus ? NX.chStatus.split(' · ')[0] : 'not checked yet'); $('settingsPanel').classList.add('open'); };
