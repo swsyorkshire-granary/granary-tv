@@ -404,3 +404,6 @@ html.tv .recTileBig .tIcon.tv{height:8.6rem}html.tv .recTileBig span{font-size:.
 .recTileBig{padding:.3rem .4rem .45rem}
 .recTileBig .tIcon.tv{height:8.4rem}
 html.tv .recTileBig .tIcon.tv{height:9.8rem}
+/* v2.9.3: both TVs exactly the same size */
+.recTileBig,.recTileBig.toGuide{gap:.1rem;font-size:.9rem}
+.recTileBig .tIcon.tv{flex:none}

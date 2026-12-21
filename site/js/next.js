@@ -555,7 +555,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.9.2';
+  NX.version = '2.9.3';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;

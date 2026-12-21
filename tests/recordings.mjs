@@ -106,7 +106,10 @@ await page.locator('#libGrid .st', { hasText: 'Vera' }).click(); await page.wait
 await page.locator('#libChips .chip', { hasText: 'Scheduled' }).click(); await page.waitForTimeout(200);
 check(await page.locator('#libGrid .st').count() === sched, 'Scheduled lists what will record: ' + sched);
 check((await page.getAttribute('#recBtn', 'aria-label')) === 'Grid', 'on Recordings the big tile is the Grid (TV with a grid in it)');
+const tvSize = () => page.evaluate(() => { const r = document.querySelector('#recBtn svg').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); });
+const gridTv = await tvSize();
 await page.click('#recBtn'); await page.waitForTimeout(300);
+check(gridTv === await tvSize(), 'the Recordings and Grid TVs are exactly the same size: ' + gridTv + ' / ' + await tvSize());
 check(!(await page.isHidden('#guideView')), 'the big tile (now ‹ Grid) goes back to the grid');
 await page.click('#nxSettings');
 check(/Recordings: Demo/.test(await page.textContent('#recSetting')), 'Settings shows Recordings: Demo');
