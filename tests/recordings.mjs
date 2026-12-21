@@ -77,7 +77,7 @@ await page.click('#recBtn'); await page.waitForTimeout(500);
 check(await page.locator('#libChips .chip.on', { hasText: /^Recorded$/ }).count() === 1 && await page.locator('#libChips .chip', { hasText: /^Scheduled$/ }).count() === 1 && await page.locator('#libChips .chip').count() === 2, 'Recordings opens on Recorded, with just Recorded / Scheduled (no counts)');
 const tiles = await page.locator('#libGrid .st').allTextContents();
 check(tiles.length === 5 && /Vera/.test(tiles.join()) && /University Challenge/.test(tiles.join()), 'recordings grouped by programme: ' + tiles.length);
-check(await page.locator('#libGrid .st', { hasText: 'Vera' }).locator('.sdot').count() === 1 && await page.locator('#libGrid .st', { hasText: 'Gogglebox' }).locator('.sdot').count() === 0, 'series-link dot on Vera only');
+check(/Series linked/.test(await page.locator('#libGrid .st', { hasText: 'Vera' }).textContent()) && !/Series linked/.test(await page.locator('#libGrid .st', { hasText: 'Gogglebox' }).textContent()) && await page.locator('#libGrid .sdot').count() === 0, '“Series linked” written on Vera only (no red dots)');
 // Vera has 3 recordings: tapping it opens them in place as tiles (a folder)
 await page.locator('#libGrid .st', { hasText: 'Vera' }).click(); await page.waitForTimeout(250);
 check(await page.locator('#recPlayer.open').count() === 0 && await page.locator('#progCard.open').count() === 0, 'tapping Vera doesn’t play or pop up a list');
@@ -112,7 +112,7 @@ check(await page.evaluate(id => !Rec.all().some(e => e.id === id), goneId), 'aft
 await page.locator('#libChips .chip', { hasText: 'Scheduled' }).click(); await page.waitForTimeout(200);
 check(await page.locator('#libGrid .st').count() === sched, 'Scheduled lists what will record: ' + sched);
 const vt = await page.locator('#libGrid .st', { hasText: 'Vera' }).first().textContent();
-check(/●● Series Link/.test(vt), 'a series-linked scheduled tile says ●● Series Link: ' + vt);
+check(/Series linked/.test(vt) && !/●●/.test(vt), 'a series-linked scheduled tile says Series linked: ' + vt);
 check((await page.getAttribute('#recBtn', 'aria-label')) === 'Grid', 'on Recordings the big tile is the Grid (TV with a grid in it)');
 const tvSize = () => page.evaluate(() => { const r = document.querySelector('#recBtn svg').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); });
 const gridTv = await tvSize();

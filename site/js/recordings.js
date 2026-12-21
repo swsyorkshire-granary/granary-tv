@@ -125,8 +125,8 @@
       const sm = h('small');
       if (it.kind === 'group') {
         const g = it.g; art.append(h('em', 'state ' + (g.recording ? 'live' : g.unwatched ? 'recnew' : 'ready'), g.recording ? '● RECORDING' : g.unwatched ? g.unwatched + ' NEW' : 'WATCHED'));
-        if (g.linked) art.append(h('i', 'sdot', '●●'));
         sm.textContent = (g.eps.length === 1 ? '1 recording' : g.eps.length + ' recordings') + ' · latest ' + fmtWhen(new Date(g.newest));
+        if (g.linked) sm.append(h('span', 'linkNote on', ' · Series linked'));
       } else if (it.kind === 'ep') {
         const ep = it.ep; art.append(h('em', 'state ' + (ep.status === 'recording' ? 'live' : ep.watched ? 'ready' : 'recnew'), ep.status === 'recording' ? '● RECORDING' : ep.watched ? 'WATCHED' : 'NEW'));
         sm.textContent = fmtWhen(new Date(ep.start)) + ' · ' + fmtLen(ep.stop - ep.start) + (ep.resumeAt && !ep.watched ? ' · stopped at ' + clock(ep.resumeAt) : '');
@@ -135,10 +135,9 @@
         sm.textContent = (e.subtitle ? e.subtitle + ' · ' : '') + 'gone for good in ' + (d <= 1 ? 'a day' : d + ' days');
       } else if (it.kind === 'entry') {
         const e = it.e; art.append(h('em', 'state ' + (e.status === 'recording' ? 'live' : 'soon'), e.status === 'recording' ? '● RECORDING' : fmtWhen(new Date(e.start)).toUpperCase()));
-        if (e.series || Rec.isSeries(e.title)) art.append(h('i', 'sdot', '●●'));
         const linked = !!(e.series || Rec.isSeries(e.title));
         sm.textContent = e.status === 'recording' ? 'Recording until ' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : e.channel + ' · ' + fmtLen(e.stop - e.start);
-        if (e.status !== 'recording') sm.append(h('span', 'linkNote' + (linked ? ' on' : ''), linked ? ' · ●● Series Link' : ' · ● Just this one'));
+        if (linked) sm.append(h('span', 'linkNote on', ' · Series linked'));
       } else {
         const up = Rec.byStatus('scheduled').filter(e => Rec.seriesKey(e.title) === it.s.key).length;
         art.append(h('em', 'state soon', '●● SERIES')); sm.textContent = up ? up + ' showing' + (up === 1 ? '' : 's') + ' set to record' : 'Waiting for the next showing';
@@ -180,7 +179,7 @@
     if (it.kind === 'ep' || (it.kind === 'group' && it.g.eps.length === 1)) {
       const ep = it.kind === 'ep' ? it.ep : it.g.eps[0], g = it.g;
       text.append(h('div', 'meta', fmtWhen(new Date(ep.start)) + ' · ' + ep.channel + ' · ' + fmtLen(ep.stop - ep.start) + (ep.status === 'recording' ? ' · recording now' : ep.watched ? ' · watched' : '')));
-      const t1 = h('h1', '', g.title); if (g.linked) t1.append(h('span', 'tag rec', '●● SERIES LINK')); text.append(t1);
+      const t1 = h('h1', '', g.title); if (g.linked) t1.append(h('span', 'tag rec', 'SERIES LINKED')); text.append(t1);
       text.append(h('p', 'desc', [ep.subtitle, ep.description].filter(Boolean).join(' – ')));
       acts.append(h('div', 'okHint', (NX.tv ? 'Press OK to play' : 'Tap to play') + (ep.resumeAt && !ep.watched ? ' – carries on from ' + clock(ep.resumeAt) : '')));
       if (NX.tv) {   // remote: Delete lives up here (a bin on the tile would sit in the way of Left/Right)
@@ -191,7 +190,7 @@
     } else if (it.kind === 'group') {
       const g = it.g;
       text.append(h('div', 'meta', g.eps.length + (g.eps.length === 1 ? ' recording' : ' recordings') + ' · ' + g.channel + (g.unwatched ? ' · ' + g.unwatched + ' not watched' : '')));
-      if (g.linked) title.append(h('span', 'tag rec', '●● SERIES LINK'));
+      if (g.linked) title.append(h('span', 'tag rec', 'SERIES LINKED'));
       text.append(title);
       const latest = g.eps[0]; text.append(h('p', 'desc', latest.description || ''));
       acts.append(h('div', 'okHint', NX.tv ? 'Press OK to see its recordings' : ''));
@@ -208,7 +207,7 @@
       text.append(h('div', 'meta', e.channel + ' · ' + fmtWhen(new Date(e.start)) + '–' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (e.status === 'recording' ? ' · recording now' : '')));
       const linked = !!(e.series || Rec.isSeries(e.title));
       if (e.status === 'recording') title.append(h('span', 'tag rec', '● RECORDING'));
-      else title.append(h('span', 'tag ' + (linked ? 'rec' : 'soon'), linked ? '●● SERIES LINK' : '● JUST THIS ONE'));
+      else title.append(h('span', 'tag ' + (linked ? 'rec' : 'soon'), linked ? 'SERIES LINKED' : 'WILL RECORD'));
       text.append(title, h('p', 'desc', [e.subtitle, e.description].filter(Boolean).join(' – ')));
       if (e.status === 'recording') { const w = h('button', 'btn p', '▶ Watch from the start'); w.onclick = () => RecUI.play(e); acts.append(w); }
       const c = h('button', 'btn', e.status === 'recording' ? '■ Stop recording' : '✕ Don’t record'); let armed = false;
@@ -218,7 +217,7 @@
     } else {
       const up = Rec.byStatus('scheduled').filter(e => Rec.seriesKey(e.title) === it.s.key).sort((a, b) => a.start - b.start);
       text.append(h('div', 'meta', 'Series Link · every episode' + (up[0] ? ' · next ' + fmtWhen(new Date(up[0].start)) + ' on ' + up[0].channel : '')));
-      title.append(h('span', 'tag rec', '●● SERIES LINK')); text.append(title);
+      title.append(h('span', 'tag rec', 'SERIES LINKED')); text.append(title);
       text.append(h('p', 'desc', up.length ? up.map(e => fmtWhen(new Date(e.start)) + ' · ' + e.channel).join('\n') : 'No showings in the guide yet. It will record them as soon as they appear.'));
       const s = h('button', 'btn', '●● Cancel Series Link'); let armed = false;
       s.onclick = async () => { if (!armed) { armed = true; s.textContent = 'Press again to cancel – recordings already made are kept'; return; } await Rec.stopSeries(it.s.title, true); toast('Series Link cancelled: ' + it.s.title); };
@@ -245,7 +244,7 @@
     const { h, toast, fmtWhen } = U(), body = $id('progBody'); epsShown = g.key; body.innerHTML = '';
     const head = h('div', 'cardHead'), x = h('button', 'close', '✕ Close'); x.onclick = () => RecUI.closeEpisodes();
     head.append(h('div', 'meta', (g.eps.length === 1 ? '1 recording' : g.eps.length + ' recordings') + ' · ' + g.channel + (g.unwatched ? ' · ' + g.unwatched + ' not watched' : '')), x);
-    const t = h('h1', '', g.title); if (g.linked) t.append(h('span', 'tag rec', '●● SERIES LINK'));
+    const t = h('h1', '', g.title); if (g.linked) t.append(h('span', 'tag rec', 'SERIES LINKED'));
     const eps = h('div', 'eps cardEps');
     g.eps.forEach(ep => {
       const row = h('div', 'ep' + (ep.watched ? ' seen' : ''));
