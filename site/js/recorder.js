@@ -10,6 +10,7 @@
   const MODE_KEY = 'granary-recorder', URL_KEY = 'granary-recorder-url', DB_KEY = 'granary-rec-demo',
     POS_KEY = 'granary-rec-pos', SEEN_KEY = 'granary-rec-watched';
   const PAD_BEFORE = 2 * 60000, PAD_AFTER = 5 * 60000;   // start 2 min early, finish 5 min late
+  const KEEP_DELETED = 7 * 864e5;                          // deleted recordings can be restored for 7 days
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const nrm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -30,6 +31,7 @@
     const now = Date.now();
     let status = e.state === 'failed' ? 'failed' : now < e.start - PAD_BEFORE ? 'scheduled' : now < e.stop + PAD_AFTER ? 'recording' : 'completed';
     if (e.state === 'completed') status = 'completed';
+    if (e.deletedAt) status = 'deleted';
     return Object.assign({}, e, { status, watched: !!load(SEEN_KEY, {})[e.id], resumeAt: load(POS_KEY, {})[e.id] || 0 });
   }
 
@@ -57,6 +59,7 @@
     async series() { return demoDb().series; },
     async add(e) { const db = demoDb(); e.id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); db.entries.push(e); store(DB_KEY, db); return e; },
     async remove(id) { const db = demoDb(); db.entries = db.entries.filter(x => x.id !== id); store(DB_KEY, db); },
+    async mark(id, deletedAt) { const db = demoDb(); const e = db.entries.find(x => x.id === id); if (e) { if (deletedAt) e.deletedAt = deletedAt; else delete e.deletedAt; } store(DB_KEY, db); },
     async addSeries(s) { const db = demoDb(); s.id = 's' + Date.now().toString(36); db.series.push(s); store(DB_KEY, db); return s; },
     async removeSeries(key) { const db = demoDb(); db.series = db.series.filter(x => x.key !== key); store(DB_KEY, db); },
     source(e) {
@@ -85,7 +88,7 @@
       return (r.entries || []).filter(x => x.sched_status !== 'cancelled').map(x => ({
         id: x.uuid, title: x.disp_title, subtitle: x.disp_subtitle || '', description: x.disp_description || '', channel: x.channelname,
         start: x.start * 1000, stop: x.stop * 1000, state: x.sched_status === 'completed' && x.status !== 'Completed OK' && x.errorcode ? 'failed' : x.sched_status === 'completed' ? 'completed' : '',
-        series: x.autorec || null, size: x.filesize || 0 }));
+        series: x.autorec || null, size: x.filesize || 0, deletedAt: (/^granary-deleted:(\d+)/.exec(x.comment || '') || [])[1] ? +(/^granary-deleted:(\d+)/.exec(x.comment)[1]) : 0 }));
     },
     async series() { const r = await tvh('/api/dvr/autorec/grid', { limit: 999 }); return (r.entries || []).map(x => ({ id: x.uuid, key: seriesKey(x.title), title: x.title, channel: x.channel || '' })); },
     async add(e) {
@@ -94,6 +97,7 @@
       return e;
     },
     async remove(id) { await tvh('/api/dvr/entry/remove', { uuid: id }); },
+    async mark(id, deletedAt) { await tvh('/api/idnode/save', { node: { uuid: id, comment: deletedAt ? 'granary-deleted:' + deletedAt : 'Granary TV' } }); },
     async addSeries(s) { await tvh('/api/dvr/autorec/create', { conf: { title: s.title, fulltext: false, enabled: true, start_extra: PAD_BEFORE / 60000, stop_extra: PAD_AFTER / 60000, comment: 'Granary TV' } }); return s; },
     async removeSeries(key) { const all = await this.series(); for (const s of all.filter(x => x.key === key)) await tvh('/api/idnode/delete', { uuid: s.id }); },
     source(e) { return pickPlayer() === 'ts' ? { type: 'ts', url: base() + '/dvrfile/' + e.id } : { type: 'hls', url: base() + '/granary/hls/' + e.id + '/index.m3u8' }; },
@@ -131,7 +135,11 @@
     find(channel, start) { const c = nrm(String(channel).replace(/\bhd\b/i, '')), t = +start; return this.all().find(e => Math.abs(e.start - t) < 60000 && nrm(String(e.channel).replace(/\bhd\b/i, '')) === c); },
     async sync() {
       if (!this.enabled) { cache = []; seriesCache = []; changed(); return; }
-      try { [cache, seriesCache] = await Promise.all([backend().list(), backend().series()]); lastErr = ''; }
+      try {
+        [cache, seriesCache] = await Promise.all([backend().list(), backend().series()]); lastErr = '';
+        const old = cache.filter(e => e.deletedAt && Date.now() - e.deletedAt > KEEP_DELETED);   // gone for good after 7 days
+        if (old.length) { for (const e of old) await backend().remove(e.id); cache = await backend().list(); }
+      }
       catch (e) { lastErr = e.message || String(e); }
       changed();
     },
@@ -164,7 +172,11 @@
       return added;
     },
     async cancel(id) { await backend().remove(id); await this.sync(); },
-    async remove(id) { await backend().remove(id); const p = load(POS_KEY, {}); delete p[id]; store(POS_KEY, p); await this.sync(); },
+    async remove(id) { await backend().mark(id, Date.now()); await this.sync(); },          // to Deleted (restorable for 7 days)
+    async restore(id) { await backend().mark(id, 0); await this.sync(); },
+    async purge(id) { await backend().remove(id); const p = load(POS_KEY, {}); delete p[id]; store(POS_KEY, p); await this.sync(); },
+    keepDays: KEEP_DELETED / 864e5,
+    daysLeft(e) { return Math.max(0, Math.ceil((e.deletedAt + KEEP_DELETED - Date.now()) / 864e5)); },
     async stopSeries(title, alsoUpcoming) {
       const k = seriesKey(title); await backend().removeSeries(k);
       if (alsoUpcoming) for (const e of this.byStatus('scheduled').filter(e => seriesKey(e.title) === k)) await backend().remove(e.id);
