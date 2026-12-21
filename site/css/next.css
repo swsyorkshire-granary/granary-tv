@@ -439,3 +439,6 @@ html.tv .tileDel{display:none}
 .tileDel{width:auto;height:auto;right:.7rem;bottom:.65rem;border-radius:999px;padding:.3rem .75rem;background:#fef2f2;color:#b91c1c;font-size:.8rem;font-weight:700;box-shadow:none;border:1px solid #fecaca}
 .tileDel:hover,.tileDel:focus{background:#dc2626;color:#fff;border-color:#dc2626}
 .stWrap>.st small{padding-right:4.6rem}
+/* v2.12.6: softer greys instead of black – selected day and the programme title */
+.days .day.on,.day.on{background:#6b7280;color:#fff}
+.info h1,#panel h1,.progCard h1{color:#3f4654}
