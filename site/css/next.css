@@ -449,3 +449,6 @@ html.tv .tileDel{display:none}
 
 .tileRestore{background:#f0fdf4;color:#15803d;border-color:#bbf7d0}
 .tileRestore:hover,.tileRestore:focus{background:#16a34a;color:#fff;border-color:#16a34a}
+
+.chip.delChip,.chip.delChip.on{background:transparent;color:#6b7280;font-weight:400;border-color:transparent;box-shadow:none}
+.chip.delChip.on{color:#3f4654;text-decoration:underline;text-underline-offset:.3em}

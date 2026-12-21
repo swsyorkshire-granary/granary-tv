@@ -86,9 +86,9 @@
       }
     }
     const del = Rec.byStatus('deleted').length;
-    [['rec', 'Recorded'], ['recsched', 'Scheduled'], ['recdel', 'Restore deleted']].forEach(([k, l]) => {
+    [['rec', 'Recorded'], ['recsched', 'Scheduled'], ['recdel', 'Marked for deletion']].forEach(([k, l]) => {
       if (k === 'recdel' && !del && NX.libFilter !== k) return;
-      const c = h('button', 'chip recChip' + (NX.libFilter === k ? ' on' : ''), l); c.onclick = () => { NX.libFilter = k; NX.recSel = null; NX.recFolder = null; NX.ui.renderLibrary(); }; chips.append(c);
+      const c = h('button', 'chip recChip' + (k === 'recdel' ? ' delChip' : '') + (NX.libFilter === k ? ' on' : ''), l); c.onclick = () => { NX.libFilter = k; NX.recSel = null; NX.recFolder = null; NX.ui.renderLibrary(); }; chips.append(c);
     });
   };
   function items(f) {
@@ -115,7 +115,7 @@
     const { h, badgeFor, shade, fmtWhen } = U(), f = NX.libFilter, list = items(f);
     if (Rec.error) grid.append(h('div', 'libEmpty', '⚠ Can’t reach the recorder: ' + Rec.error));
     if (!list.length) {
-      grid.append(h('div', 'libEmpty', { recdel: 'Nothing deleted. Deleted recordings stay here for ' + Rec.keepDays + ' days so you can restore them.', rec: 'No recordings yet. In the Guide, choose a programme on BBC, ITV, Channel 4 or 5, then Record or Series Link.', recnow: 'Nothing is recording right now.', recsched: 'Nothing scheduled. In the Guide, choose a programme, then Record or Series Link.', recseries: 'No Series Links yet.' }[f]));
+      grid.append(h('div', 'libEmpty', { recdel: 'Nothing marked for deletion. Deleted recordings wait here for ' + Rec.keepDays + ' days so you can restore them.', rec: 'No recordings yet. In the Guide, choose a programme on BBC, ITV, Channel 4 or 5, then Record or Series Link.', recnow: 'Nothing is recording right now.', recsched: 'Nothing scheduled. In the Guide, choose a programme, then Record or Series Link.', recseries: 'No Series Links yet.' }[f]));
       if (NX.tab === 'library') $id('panel').innerHTML = '';
       return;
     }
@@ -167,7 +167,7 @@
       if (one) {
         const w = h('div', 'stWrap'), del = h('button', 'tileDel', 'Delete');
         del.setAttribute('aria-label', 'Delete ' + it.title); del.title = 'Delete – you can restore it for ' + Rec.keepDays + ' days';
-        del.onclick = async ev => { ev.stopPropagation(); del.disabled = true; const gt = it.kind === 'ep' ? it.g.title : it.title; await Rec.remove(one.id); U().toast('Moved to Deleted: ' + gt + (one.subtitle ? ' – ' + one.subtitle : ''), 'Undo', () => Rec.restore(one.id)); };
+        del.onclick = async ev => { ev.stopPropagation(); del.disabled = true; const gt = it.kind === 'ep' ? it.g.title : it.title; await Rec.remove(one.id); U().toast('Marked for deletion: ' + gt + (one.subtitle ? ' – ' + one.subtitle : ''), 'Undo', () => Rec.restore(one.id)); };
         w.append(t, del); grid.append(w);
       } else if (it.kind === 'deleted') {
         const w = h('div', 'stWrap'), rb = h('button', 'tileDel tileRestore', '↩ Restore');
@@ -196,7 +196,7 @@
       acts.append(h('div', 'okHint', (NX.tv ? 'Press OK to play' : 'Tap it again to play') + (ep.resumeAt && !ep.watched ? ' – carries on from ' + clock(ep.resumeAt) : '')));
       if (NX.tv) {   // remote: Delete lives up here (a bin on the tile would sit in the way of Left/Right)
         const dl = h('button', 'btn', '🗑 Delete');
-        dl.onclick = async () => { dl.disabled = true; await Rec.remove(ep.id); toast('Moved to Deleted: ' + g.title + (ep.subtitle ? ' – ' + ep.subtitle : ''), 'Undo', () => Rec.restore(ep.id)); };
+        dl.onclick = async () => { dl.disabled = true; await Rec.remove(ep.id); toast('Marked for deletion: ' + g.title + (ep.subtitle ? ' – ' + ep.subtitle : ''), 'Undo', () => Rec.restore(ep.id)); };
         acts.append(dl);
       }
     } else if (it.kind === 'group') {
@@ -208,7 +208,7 @@
       acts.append(h('div', 'okHint', NX.tv ? 'Press OK to see its recordings' : ''));
     } else if (it.kind === 'deleted') {
       const e = it.e, d = Rec.daysLeft(e);
-      text.append(h('div', 'meta', 'Deleted · ' + e.channel + ' · ' + fmtWhen(new Date(e.start)) + ' · goes for good in ' + (d <= 1 ? 'a day' : d + ' days') + ' unless you restore it'));
+      text.append(h('div', 'meta', 'Marked for deletion · ' + e.channel + ' · ' + fmtWhen(new Date(e.start)) + ' · goes for good in ' + (d <= 1 ? 'a day' : d + ' days') + ' unless you restore it'));
       title.append(h('span', 'tag soon', 'DELETED')); text.append(title, h('p', 'desc', [e.subtitle, e.description].filter(Boolean).join(' – ')));
       if (NX.tv) { const r = h('button', 'btn p', '↩ Restore to Recordings'); r.onclick = async () => { await Rec.restore(e.id); toast('Restored ' + cleanTitle(e.title)); }; acts.append(r); }
       else acts.append(h('div', 'okHint', 'Tap Restore on the tile to put it back'));
@@ -266,7 +266,7 @@
       pb.onclick = () => { RecUI.closeEpisodes(true); RecUI.play(ep); };
       const del = h('button', 'epDel', '🗑'); del.setAttribute('aria-label', 'Delete ' + (ep.subtitle || 'this recording'));
       del.title = 'Moves it to Deleted – you can restore it for ' + Rec.keepDays + ' days';
-      del.onclick = async () => { del.disabled = true; await Rec.remove(ep.id); toast('Moved to Deleted: ' + g.title + (ep.subtitle ? ' – ' + ep.subtitle : ''), 'Undo', () => Rec.restore(ep.id)); };
+      del.onclick = async () => { del.disabled = true; await Rec.remove(ep.id); toast('Marked for deletion: ' + g.title + (ep.subtitle ? ' – ' + ep.subtitle : ''), 'Undo', () => Rec.restore(ep.id)); };
       row.append(pb, del); eps.append(row);
     });
     body.append(head, t, eps);
