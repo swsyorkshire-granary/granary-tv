@@ -380,3 +380,9 @@ html.tv .recTileBig .tIcon.tv{width:5.2rem}html.tv .recTileBig .tIcon.gridPic{wi
 html.tv .recTileBig .tIcon.tv{width:6.2rem}html.tv .recTileBig .tIcon.gridPic{width:7.8rem}
 .recTileBig{gap:.35rem}
 @media (max-width:700px){.recTileBig .tIcon.tv{width:2.3rem}.recTileBig .tIcon.gridPic{width:3rem}}
+/* v2.8.2: pictures almost fill the tile */
+.recTileBig{gap:.2rem;padding:.5rem;font-size:.9rem}
+.recTileBig .tIcon.tv{width:auto;height:6.9rem}
+.recTileBig .tIcon.gridPic{width:auto;height:6.6rem;max-width:10.2rem}
+html.tv .recTileBig .tIcon.tv{width:auto;height:8rem}html.tv .recTileBig .tIcon.gridPic{width:auto;height:7.8rem;max-width:12.2rem}
+@media (max-width:700px){.recTileBig{padding:.6rem 1rem}.recTileBig .tIcon.tv{height:2rem}.recTileBig .tIcon.gridPic{height:2rem}}
