@@ -341,3 +341,5 @@ html.remoteNav .tile:focus{outline-color:#1e3a8a!important}
 .recTileBig{align-self:start;height:9.5rem}
 .recTileBig.toGuide{background:#0f766e}
 @media (max-width:700px){.recTileBig{height:auto}}
+/* v2.4.1: Recordings / Grid tile in the same blue as the highlighted programme; red only means recording */
+.recTileBig,.recTileBig.toGuide{background:#2563eb}

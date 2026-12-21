@@ -520,7 +520,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.4.0';
+  NX.version = '2.4.1';
   NX.ui = { h, toast, badgeFor, shade, fmtWhen, fmtT, fmtDay, closeBtn, render: () => render(), renderLibrary: () => renderLibrary(),
     guidePanel: () => { const c = NX.tiles.get(NX.sel); if (c && NX.tab === 'guide') showGuidePanel(c); } };
   // ── Full screen in a TV's own browser (LG webOS etc.): hides the address bar ──
