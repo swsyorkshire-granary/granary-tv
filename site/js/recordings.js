@@ -102,7 +102,12 @@
       return all.map(g => ({ key: 'g:' + g.key, kind: 'group', g, title: g.title, channel: g.channel }));
     }
     if (f === 'recnow') return Rec.byStatus('recording').sort((a, b) => a.start - b.start).map(e => ({ key: 'e:' + e.id, kind: 'entry', e, title: cleanTitle(e.title), channel: e.channel }));
-    if (f === 'recsched') return Rec.byStatus('scheduled').sort((a, b) => a.start - b.start).map(e => ({ key: 'e:' + e.id, kind: 'entry', e, title: cleanTitle(e.title), channel: e.channel }));
+    if (f === 'recsched') {
+      const by = new Map();
+      const weekEnd = Date.now() + 7 * 864e5;   // just the coming week
+      Rec.byStatus('scheduled').filter(e => e.start < weekEnd).sort((a, b) => a.start - b.start).forEach(e => { const k = Rec.seriesKey(e.title); if (!by.has(k)) by.set(k, []); by.get(k).push(e); });
+      return [...by.values()].map(list => ({ key: 'e:' + list[0].id, kind: 'entry', e: list[0], more: list.slice(1), title: cleanTitle(list[0].title), channel: list[0].channel }));
+    }
     if (f === 'recdel') return Rec.byStatus('deleted').sort((a, b) => b.deletedAt - a.deletedAt).map(e => ({ key: 'd:' + e.id, kind: 'deleted', e, title: cleanTitle(e.title), channel: e.channel }));
     return Rec.seriesList().map(s => ({ key: 's:' + s.key, kind: 'series', s, title: s.title, channel: s.channel }));
   }
@@ -138,6 +143,7 @@
         const linked = !!(e.series || Rec.isSeries(e.title));
         sm.textContent = e.status === 'recording' ? 'Recording until ' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : e.channel + ' · ' + fmtLen(e.stop - e.start);
         if (linked) sm.append(h('span', 'linkNote on', ' · Series linked'));
+        if (it.more && it.more.length) sm.append(h('span', 'linkNote', ' · ' + it.more.length + ' more after this'));
       } else {
         const up = Rec.byStatus('scheduled').filter(e => Rec.seriesKey(e.title) === it.s.key).length;
         art.append(h('em', 'state soon', '●● SERIES')); sm.textContent = up ? up + ' showing' + (up === 1 ? '' : 's') + ' set to record' : 'Waiting for the next showing';
@@ -208,8 +214,9 @@
       text.append(h('div', 'meta', e.channel + ' · ' + fmtWhen(new Date(e.start)) + '–' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (e.status === 'recording' ? ' · recording now' : '')));
       const linked = !!(e.series || Rec.isSeries(e.title));
       if (e.status === 'recording') title.append(h('span', 'tag rec', '● RECORDING'));
-      else title.append(h('span', 'tag ' + (linked ? 'rec' : 'soon'), linked ? 'SERIES LINKED' : 'WILL RECORD'));
+      else if (linked) title.append(h('span', 'tag rec', 'SERIES LINKED'));
       text.append(title, h('p', 'desc', [e.subtitle, e.description].filter(Boolean).join(' – ')));
+      if (it.more && it.more.length) text.append(h('div', 'meta', 'Then: ' + it.more.slice(0, 4).map(x => fmtWhen(new Date(x.start))).join(' · ') + (it.more.length > 4 ? ' and ' + (it.more.length - 4) + ' more' : '')));
       if (e.status === 'recording') { const w = h('button', 'btn p', '▶ Watch from the start'); w.onclick = () => RecUI.play(e); acts.append(w); }
       const c = h('button', 'btn', e.status === 'recording' ? '■ Stop recording' : '✕ Don’t record'); let armed = false;
       c.onclick = async () => { if (!armed) { armed = true; c.textContent = 'Press again to confirm'; return; } await Rec.cancel(e.id); toast((e.status === 'recording' ? 'Stopped ' : 'Won’t record ') + cleanTitle(e.title)); };
