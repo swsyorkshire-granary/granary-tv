@@ -47,6 +47,11 @@ check(sl > 19.9 && sl < 20.4, 'today opens at just before now (20:40): ' + sl.to
 check(await page.evaluate(() => { const d = document.getElementById('nxDays').getBoundingClientRect(), g = document.getElementById('nxGrid').getBoundingClientRect(); return d.bottom <= g.top + 2 && g.top - d.bottom < 30; }), 'dates sit just above the grid');
 check(/on now/.test(await page.textContent('#panel .meta')), 'panel starts on a programme on now: ' + await page.textContent('#panel .meta'));
 check(await page.locator('#panel a, #panel .acts').count() === 0, 'info panel has no buttons (no iPlayer / search links)');
+const gridBox = () => page.evaluate(() => { const r = document.getElementById('nxGrid').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), scrollY]; });
+const box0 = await gridBox();
+await page.locator('.tile', { hasText: 'Show 3-21' }).first().click(); await page.mouse.wheel(0, 400); await page.waitForTimeout(200);
+const box1 = await gridBox();
+check(JSON.stringify(box0) === JSON.stringify(box1), 'the grid stays put while you move around (no bouncing): ' + JSON.stringify(box0) + ' → ' + JSON.stringify(box1));
 await page.evaluate(() => { document.getElementById('nxGrid').scrollLeft = 0; });
 await page.evaluate(() => document.getElementById('nxGrid').scrollBy({ left: 300 }));
 await page.locator('.tile', { hasText: 'Coast' }).first().click();

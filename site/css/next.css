@@ -352,3 +352,13 @@ html.remoteNav .tile:focus{outline-color:#1e3a8a!important}
 .tile.recd.sel{background:#fde0e0;color:#7f1d1d;box-shadow:inset 0 0 0 3px #7f1d1d}
 .tile.recd.sel .rmark{color:#dc2626}
 html.remoteNav .tile:focus{outline:none!important}
+/* v2.6.1: softer grey outline; steady grid (page doesn't move, panel keeps one height, no rubber-band) */
+.tile.sel{box-shadow:inset 0 0 0 3px #8b93a1}
+.tile.recd.sel{box-shadow:inset 0 0 0 3px #b45f5f}
+@media (min-width:701px){
+  html.gv,html.gv body{overflow:hidden;height:100%;overscroll-behavior:none}
+  html.gv #panel{height:9.5rem;min-height:0;overflow:hidden;align-content:center}
+  html.gv #panel .desc{-webkit-line-clamp:2}
+  html.gv .recTileBig{height:9.5rem}
+}
+#nxGrid{overscroll-behavior:none}

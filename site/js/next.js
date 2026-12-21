@@ -504,6 +504,8 @@
     NX.tab = tab; $('panel').classList.remove('open');
     $('progCard').classList.remove('open');
     $('guideView').hidden = tab !== 'guide'; $('libraryView').hidden = tab !== 'library';
+    document.documentElement.classList.toggle('gv', tab === 'guide');   // guide: page fixed in place, only the grid scrolls
+    if (tab === 'guide') { window.scrollTo(0, 0); document.body.classList.remove('scrolled'); }
     $('recBtn').innerHTML = tab === 'library' ? '<b>‹</b><span>Grid</span>' : '<b>📼</b><span>Recordings</span>'; $('recBtn').classList.toggle('toGuide', tab === 'library');
     if (tab === 'guide') { render(); const c = NX.tiles.get(NX.sel); if (c && (NX.tv || document.documentElement.classList.contains('remoteNav'))) c.el.focus({ preventScroll: true }); }
     else { NX.libFilter = 'rec'; renderLibrary(); const f = $('libGrid').querySelector('.st.sel') || $('libGrid').querySelector('button'); if (f && (NX.tv || document.documentElement.classList.contains('remoteNav'))) f.focus({ preventScroll: true }); }
@@ -548,7 +550,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.6.0';
+  NX.version = '2.6.1';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
@@ -809,7 +811,8 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden && NX.toastKind === 'copy') setTimeout(hideToast, 1500); });
     const setHdr = () => document.documentElement.style.setProperty('--hdr', document.querySelector('.top').offsetHeight + 'px');
     setHdr(); addEventListener('resize', setHdr);
-    addEventListener('scroll', () => { const y = scrollY, on = document.body.classList.contains('scrolled'); if (!on && y > 60) document.body.classList.add('scrolled'); else if (on && y < 8) document.body.classList.remove('scrolled'); }, { passive: true });
+    document.documentElement.classList.add('gv');
+    addEventListener('scroll', () => { if (document.documentElement.classList.contains('gv') && !NX.phone()) return; const y = scrollY, on = document.body.classList.contains('scrolled'); if (!on && y > 60) document.body.classList.add('scrolled'); else if (on && y < 8) document.body.classList.remove('scrolled'); }, { passive: true });
     let lastPhone = NX.phone();
     addEventListener('resize', () => { const p = NX.phone(); if (p !== lastPhone) { lastPhone = p; keepHour(); NX.weekShown = null; render(); } else sizeRows($('nxGrid')); });
     $('nxGrid').addEventListener('scroll', () => { if (NX.weekShown === weekOffset) dayFromScroll(); }, { passive: true });
