@@ -125,8 +125,9 @@
         if (NX.sel === k) t.classList.add('sel');
         const rs = window.RecUI && RecUI.mark(ch, p); if (rs) t.classList.add('recd', 'rs-' + rs);
         t.dataset.k = k; const s = h('span', '', p.title);
-        if (rs) { const m = h('i', 'rmark', rs === 'series' ? '●●' : '●'); s.prepend(m); }
-        t.append(s, h('small', '', fmtT(p.start) + '–' + fmtT(p.end)));
+        const sm = h('small', '', fmtT(p.start) + '–' + fmtT(p.end));
+        if (rs) sm.append(h('span', 'rlab', { series: 'Series linked', scheduled: 'Recording set', recording: 'Recording now', completed: 'Recorded', failed: 'Recording failed' }[rs] || ''));
+        t.append(s, sm);
         t.title = p.title + ' · ' + fmtT(p.start) + '–' + fmtT(p.end);
         t.onclick = e => {
           // a mouse click focuses the tile first – that still counts as the first press
@@ -294,7 +295,7 @@
     selectedProgramme = { p, ch }; NX.shown = NX.sel;
     const text = h('div', 'infoText');
     text.append(h('div', 'meta', whenText(p, ch)));
-    const t = h('h1', '', p.title); recTag(t, p, ch);
+    const t = h('h1', '', p.title);
     text.append(t, h('p', 'desc', p.description || (p.genre ? p.genre : '')));
     if (onNow) { const bar = h('div', 'bar'), i = h('i'); i.style.width = Math.round((now - p.start) / (p.end - p.start) * 100) + '%'; bar.append(i); text.append(bar); }
     const hint = h('div', 'okHint', NX.tv ? 'Press OK for Record and Series Link' : 'Tap it again for Record and Series Link');
@@ -555,7 +556,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.12.6';
+  NX.version = '2.13.0';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;

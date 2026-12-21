@@ -442,3 +442,7 @@ html.tv .tileDel{display:none}
 /* v2.12.6: softer greys instead of black – selected day and the programme title */
 .days .day.on,.day.on{background:#6b7280;color:#fff}
 .info h1,#panel h1,.progCard h1{color:#3f4654}
+/* v2.13: recording status in words on the grid */
+.tile .rlab{font-weight:700;color:#b91c1c}
+.tile.recd .rlab{color:#991b1b}
+.tile .rlab{display:block}
