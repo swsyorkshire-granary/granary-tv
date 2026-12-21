@@ -391,3 +391,9 @@ html.tv .recTileBig .tIcon.tv{width:auto;height:8rem}html.tv .recTileBig .tIcon.
 .recTileBig .tIcon.tv{width:auto;height:8.4rem;max-width:100%}
 html.tv .recTileBig .tIcon.tv{height:9.8rem}
 @media (max-width:700px){.recTileBig{padding:.4rem .6rem}.recTileBig .tIcon.tv{height:2.6rem}}
+/* v2.9.1: small name under the TV */
+.recTileBig{gap:.1rem}
+.recTileBig .tIcon.tv{height:7.3rem}
+.recTileBig span{font-size:.78rem;font-weight:600;color:var(--soft);letter-spacing:.02em}
+html.tv .recTileBig .tIcon.tv{height:8.6rem}html.tv .recTileBig span{font-size:.95rem}
+@media (max-width:700px){.recTileBig .tIcon.tv{height:2.4rem}.recTileBig span{font-size:.85rem}}
