@@ -27,12 +27,12 @@
   let fillT = null;
   RecUI.afterRender = () => { if (!Rec.demo || fillT) return; fillT = setTimeout(() => { Rec.fillSeries().finally(() => { setTimeout(() => { fillT = null; }, 30000); }); }, 300); };
   RecUI.mark = (ch, p) => {
-    if (!Rec.enabled) return null; const e = Rec.find(ch.display, p.start); if (!e) return null;
+    if (!Rec.enabled) return null; const e = Rec.find(ch.display, p.start, p.title); if (!e) return null;
     return e.status === 'scheduled' && (e.series || Rec.isSeries(e.title)) ? 'series' : e.status;
   };
   RecUI.guideButtons = function (p, ch, acts) {
     if (!Rec.enabled || !Rec.canRecord(ch.display)) return;
-    const { h, toast, fmtWhen } = U(), now = new Date(), e = Rec.find(ch.display, p.start), ser = Rec.isSeries(p.title);
+    const { h, toast, fmtWhen } = U(), now = new Date(), e = Rec.find(ch.display, p.start, p.title), ser = Rec.isSeries(p.title);
     if (p.end <= now && !e) return;
     let b;
     if (e && e.status === 'recording') { b = h('button', 'btn rec on', '▶ Watch from the start'); b.title = 'It’s recording now'; b.onclick = () => RecUI.play(e); }

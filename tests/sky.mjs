@@ -77,7 +77,7 @@ await page.locator('#nxDays .wk').first().click(); await page.waitForFunction(()
 await page.locator('#nxDays .day:not(.wk)').nth(2).click(); await page.waitForTimeout(300);
 const ups = await page.evaluate(() => window.__ops.filter(o => o.t === 'sky_listings_archive' && o.op === 'upsert').flatMap(o => [].concat(o.row)).map(r => r.channel_key + ' ' + r.day + ' ' + r.items.length));
 check(ups.some(u => /^skyatlantic /.test(u)) && ups.some(u => /^skywitness /.test(u)), 'Sky listings saved to the shared archive: ' + ups.slice(0, 3).join(', '));
-check(await page.locator('.rowNote').count() === 2 && !/unavailable/i.test(await page.textContent('#status')), 'previous week: Sky rows say Sky keeps no past days, no error: ' + await page.textContent('#status'));
+check(!/unavailable/i.test(await page.textContent('#status')) && await page.evaluate(() => [...document.querySelectorAll('.gr')].slice(5).every(r => r.querySelectorAll('.tile').length > 0)), 'previous week: Sky rows show the days Granary TV saved, no error: ' + await page.textContent('#status'));
 await page.locator('#nxDays .wk', { hasText: 'This week' }).click(); await page.waitForTimeout(800);
 await pick('Atlantic Drama 21'); await page.waitForTimeout(300); await page.evaluate(() => NX.closeCard());
 await page.click('#nxSettings');

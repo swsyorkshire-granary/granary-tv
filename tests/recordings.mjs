@@ -52,7 +52,7 @@ check(await recBtn.count() === 1, 'Show 1-22 (BBC One) details card offers ● R
 check(await page.locator('#progCard .btn.rec', { hasText: /^●● Series Link$/ }).count() === 1, 'and ●● Series Link');
 await recBtn.click(); await page.waitForTimeout(400);
 check(/Recording set/.test(await page.textContent('#progCard')) && /WILL RECORD/.test(await page.textContent('#progCard h1')), 'after Record the card says the recording is set');
-check(await page.locator('.tile.recd', { hasText: 'Show 1-22' }).count() === 1 && /●/.test(await page.locator('.tile', { hasText: 'Show 1-22' }).textContent()), 'the grid shows ● on it');
+check(await page.locator('.tile.recd', { hasText: 'Show 1-22' }).count() === 1 && /●/.test(await page.locator('.tile', { hasText: 'Show 1-22' }).first().textContent()), 'the grid shows ● on it');
 check(/Will record Show 1-22/.test(await page.textContent('#toast')), 'toast confirms the recording');
 await page.locator('#progCard .btn.rec', { hasText: 'Recording set' }).click(); await page.waitForTimeout(400);
 check(await page.locator('.tile.recd', { hasText: 'Show 1-22' }).count() === 0, 'pressing it again cancels the recording');

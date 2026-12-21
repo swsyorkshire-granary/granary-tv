@@ -40,17 +40,16 @@ async function open(url, vp) {
 // ── iPad ──
 let page = await open('index.html', { width: 1180, height: 820 });
 check(await page.locator('.gr').count() === 5, 'five channel rows');
-check(await page.locator('#nxGrid .hline span').count() === 24, 'the whole day is in the grid (24 hours)');
+check(await page.locator('#nxGrid .hline span').count() === 7 * 24 && await page.locator('#nxGrid .hline span.midnight').count() === 7, 'the whole week is one strip, with the day names at midnight');
 check(await page.locator('#earlier').count() === 0 && await page.locator('.jump').count() === 0, 'no Earlier / Later / Morning buttons');
 const sl = await page.evaluate(() => { const g = document.getElementById('nxGrid'); return g.scrollLeft / parseFloat(getComputedStyle(g).getPropertyValue('--hw')); });
-const maxH = await page.evaluate(() => { const g = document.getElementById('nxGrid'); return (g.scrollWidth - g.clientWidth) / parseFloat(getComputedStyle(g).getPropertyValue('--hw')); });
-check((sl > 19.9 && sl < 20.4) || Math.abs(sl - maxH) < 0.02, 'today opens at just before now (20:40), or as near as the end of the day allows: ' + sl.toFixed(2));
+check(sl > 19.9 && sl < 20.4, 'today opens at just before now (20:40): ' + sl.toFixed(2));
 check(await page.evaluate(() => { const d = document.getElementById('nxDays').getBoundingClientRect(), g = document.getElementById('nxGrid').getBoundingClientRect(); return d.bottom <= g.top + 2 && g.top - d.bottom < 30; }), 'dates sit just above the grid');
 check(/on now/.test(await page.textContent('#panel .meta')), 'panel starts on a programme on now: ' + await page.textContent('#panel .meta'));
 check(await page.locator('#panel a, #panel .acts').count() === 0, 'info panel has no buttons (no iPlayer / search links)');
 await page.evaluate(() => { document.getElementById('nxGrid').scrollLeft = 0; });
 await page.evaluate(() => document.getElementById('nxGrid').scrollBy({ left: 300 }));
-await page.locator('.tile', { hasText: 'Coast' }).click();
+await page.locator('.tile', { hasText: 'Coast' }).first().click();
 check((await page.textContent('#panel h1')).startsWith('Coast'), 'tapping a programme shows it in the panel');
 check(await page.locator('#progCard.open').count() === 1 && (await page.textContent('#progCard h1')).startsWith('Coast'), 'and opens its details card');
 check(await page.locator('#progCard .watchLive').count() === 0 && await page.locator('#progCard .primaryProvider').count() === 0, 'no Watch live or streaming links for a later BBC programme');
@@ -60,7 +59,13 @@ check(await page.locator('#progCard.open').count() === 0, 'Close shuts the card'
 await page.evaluate(() => { const g = document.getElementById('nxGrid'); g.scrollLeft = 18 * parseFloat(getComputedStyle(g).getPropertyValue('--hw')); });
 await page.locator('#nxDays .day', { hasText: 'Wed' }).click(); await page.waitForTimeout(300);
 const sl2 = await page.evaluate(() => { const g = document.getElementById('nxGrid'); return g.scrollLeft / parseFloat(getComputedStyle(g).getPropertyValue('--hw')); });
-check(Math.abs(sl2 - 18) < 0.1, 'changing day keeps the time you were looking at: ' + sl2.toFixed(2));
+check(Math.abs(sl2 - (48 + 18)) < 0.1, 'tapping a date jumps along the strip, keeping the time of day: ' + sl2.toFixed(2));
+await page.evaluate(() => { const g = document.getElementById('nxGrid'); g.scrollLeft = (24 + 23.5) * parseFloat(getComputedStyle(g).getPropertyValue('--hw')); }); await page.waitForTimeout(200);
+check(/Wed/.test(await page.textContent('#nxDays .day.on')) || /Tue/.test(await page.textContent('#nxDays .day.on')), 'scrolling moves the highlighted date with it: ' + await page.textContent('#nxDays .day.on'));
+await page.evaluate(() => { const g = document.getElementById('nxGrid'); g.scrollLeft = (24 + 20) * parseFloat(getComputedStyle(g).getPropertyValue('--hw')); }); await page.waitForTimeout(200);
+const dA = await page.textContent('#nxDays .day.on');
+await page.evaluate(() => { const g = document.getElementById('nxGrid'); g.scrollBy({ left: 4 * parseFloat(getComputedStyle(g).getPropertyValue('--hw')) }); }); await page.waitForTimeout(200);
+check(dA !== await page.textContent('#nxDays .day.on'), 'you can scroll straight on past midnight into the next day: ' + dA + ' → ' + await page.textContent('#nxDays .day.on'));
 await page.click('#nowBtn'); await page.waitForTimeout(300);
 check(/Today/.test(await page.textContent('#nxDays .day.on')) && /on now/.test(await page.textContent('#panel .meta')), 'Now goes back to today, on now');
 await page.locator('#nxDays .wk').first().click(); await page.waitForFunction(() => /refreshed|saved/i.test(document.getElementById('status').textContent));
@@ -83,9 +88,9 @@ check(await page.evaluate(() => { const a = document.activeElement.getBoundingCl
 const day0 = await page.textContent('#nxDays .day.on');
 await page.keyboard.press('ArrowRight');
 await page.waitForTimeout(400);
-check((await page.textContent('#nxDays .day.on')) !== day0 && /06:00/.test(await page.textContent('#panel .meta')), 'Right past midnight goes on to tomorrow’s first programme: ' + await page.textContent('#panel .meta'));
+check(/06:00/.test(await page.textContent('#panel .meta')) && /Tue|Wed/.test(await page.textContent('#panel .meta')), 'Right past midnight goes on to tomorrow’s first programme: ' + await page.textContent('#panel .meta'));
 await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(400);
-check((await page.textContent('#nxDays .day.on')) === day0, 'Left goes back to the evening before');
+check(/23:00/.test(await page.textContent('#panel .meta')), 'Left goes back to the evening before: ' + await page.textContent('#panel .meta'));
 await page.keyboard.press('Enter'); await page.waitForTimeout(150);
 check(await page.locator('#progCard.open').count() === 1 && await page.evaluate(() => !!document.activeElement.closest('#progCard')), 'OK opens the details card with focus inside');
 await page.keyboard.press('Escape'); await page.waitForTimeout(150);

@@ -132,7 +132,12 @@
     byStatus(s) { return this.all().filter(e => e.status === s); },
     seriesList() { return seriesCache.slice(); },
     isSeries(title) { const k = seriesKey(title); return seriesCache.some(s => s.key === k); },
-    find(channel, start) { const c = nrm(String(channel).replace(/\bhd\b/i, '')), t = +start; return this.all().find(e => Math.abs(e.start - t) < 60000 && nrm(String(e.channel).replace(/\bhd\b/i, '')) === c); },
+    // The recording of this showing: same channel and start time (and, when given, the same programme name).
+    find(channel, start, title) {
+      const c = nrm(String(channel).replace(/\bhd\b/i, '')), t = +start, k = title ? seriesKey(title) : '';
+      return this.all().find(e => Math.abs(e.start - t) < 60000 && nrm(String(e.channel).replace(/\bhd\b/i, '')) === c &&
+        (!k || seriesKey(e.title) === k || seriesKey(e.title).includes(k) || k.includes(seriesKey(e.title))));
+    },
     async sync() {
       if (!this.enabled) { cache = []; seriesCache = []; changed(); return; }
       try {

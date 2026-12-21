@@ -73,7 +73,7 @@ check(!(await lg.evaluate(() => $('settingsPanel').classList.contains('open'))),
 await lg.hover('#nowBtn'); await lg.waitForTimeout(100);
 check(await lg.evaluate(() => document.activeElement.id) === 'nowBtn', 'pointer resting on a button focuses it');
 await lg.keyboard.press('ArrowLeft'); await lg.waitForTimeout(150);
-check(await lg.evaluate(() => document.activeElement.closest('.gbar,#guideView') !== null), 'arrows carry on from where the pointer was: ' + await lg.evaluate(() => document.activeElement.outerHTML.slice(0,80)));
+check(await lg.evaluate(() => document.activeElement.closest('.gbar,#guideView,#recBtn') !== null), 'arrows carry on from where the pointer was: ' + await lg.evaluate(() => document.activeElement.outerHTML.slice(0,80)));
 check(!(await lg.isVisible('#nxKeys')), 'no colour key on non-LG browsers (e.g. Fire Stick)');
 const web = await open('tv.html', { width: 1920, height: 1080 }, false, 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 Chrome/108.0 Safari/537.36 WebAppManager');
 await web.waitForTimeout(800);

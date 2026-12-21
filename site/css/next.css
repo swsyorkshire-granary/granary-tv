@@ -343,3 +343,6 @@ html.remoteNav .tile:focus{outline-color:#1e3a8a!important}
 @media (max-width:700px){.recTileBig{height:auto}}
 /* v2.4.1: Recordings / Grid tile in the same blue as the highlighted programme; red only means recording */
 .recTileBig,.recTileBig.toGuide{background:#2563eb}
+/* v2.5: week-long strip; Grid tile a different colour from Recordings */
+#nxGrid .hline span.midnight{color:var(--ink);font-weight:800;border-left:2px solid var(--ink)}
+.recTileBig.toGuide{background:#0f766e}
