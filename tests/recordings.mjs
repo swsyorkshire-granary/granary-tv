@@ -105,7 +105,7 @@ await page.locator('#libChips .chip', { hasText: 'Recorded' }).click(); await pa
 await page.locator('#libGrid .st', { hasText: 'Vera' }).click(); await page.waitForTimeout(200);
 await page.locator('#libChips .chip', { hasText: 'Scheduled' }).click(); await page.waitForTimeout(200);
 check(await page.locator('#libGrid .st').count() === sched, 'Scheduled lists what will record: ' + sched);
-check(/Grid/.test(await page.textContent('#recBtn')), 'on Recordings the big tile says Grid');
+check((await page.getAttribute('#recBtn', 'aria-label')) === 'Grid', 'on Recordings the big tile is the Grid (TV with a grid in it)');
 await page.click('#recBtn'); await page.waitForTimeout(300);
 check(!(await page.isHidden('#guideView')), 'the big tile (now ‹ Grid) goes back to the grid');
 await page.click('#nxSettings');

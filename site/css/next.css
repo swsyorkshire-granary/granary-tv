@@ -386,3 +386,8 @@ html.tv .recTileBig .tIcon.tv{width:6.2rem}html.tv .recTileBig .tIcon.gridPic{wi
 .recTileBig .tIcon.gridPic{width:auto;height:6.6rem;max-width:10.2rem}
 html.tv .recTileBig .tIcon.tv{width:auto;height:8rem}html.tv .recTileBig .tIcon.gridPic{width:auto;height:7.8rem;max-width:12.2rem}
 @media (max-width:700px){.recTileBig{padding:.6rem 1rem}.recTileBig .tIcon.tv{height:2rem}.recTileBig .tIcon.gridPic{height:2rem}}
+/* v2.9: TV pictures fill the tile, no words */
+.recTileBig{padding:.4rem}
+.recTileBig .tIcon.tv{width:auto;height:8.4rem;max-width:100%}
+html.tv .recTileBig .tIcon.tv{height:9.8rem}
+@media (max-width:700px){.recTileBig{padding:.4rem .6rem}.recTileBig .tIcon.tv{height:2.6rem}}
