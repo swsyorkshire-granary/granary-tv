@@ -362,3 +362,10 @@ html.remoteNav .tile:focus{outline:none!important}
   html.gv .recTileBig{height:9.5rem}
 }
 #nxGrid{overscroll-behavior:none}
+/* v2.7: the big tile is plain (like the panel) with an icon – no colour block */
+.recTileBig,.recTileBig.toGuide{background:var(--card);color:var(--ink);box-shadow:0 1px 2px #0000000a;gap:.5rem;font-size:1rem;font-weight:700;letter-spacing:.01em}
+.recTileBig .tIcon{width:4.2rem;height:auto;display:block}
+.recTileBig span{color:var(--soft)}
+.recTileBig:hover span,.recTileBig:focus span{color:var(--ink)}
+html.tv .recTileBig .tIcon{width:5rem}html.tv .recTileBig{font-size:1.2rem}
+@media (max-width:700px){.recTileBig{background:var(--card);box-shadow:0 6px 20px #0002}.recTileBig .tIcon{width:2rem}}
