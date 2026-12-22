@@ -506,3 +506,11 @@ html.tv .recTileBig{margin-bottom:.4rem}
 .player .pBar:focus i::after,.player.scrubbing .pBar i::after{content:'';position:absolute;right:-.6rem;top:50%;width:1.3rem;height:1.3rem;margin-top:-.65rem;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0008}
 .player.scrubbing .pNow{color:#fde047;font-weight:800}
 html.tv .player .pMsg{font-size:1.9rem;padding:.6rem 1.4rem}
+/* TV app: the panel must never spill over the dates (the LG's own font is taller) */
+html.tv #panel{overflow:hidden;box-sizing:border-box}
+html.tv.gv #panel h1{font-size:1.55rem;margin:.05rem 0}
+html.tv.gv #panel .meta{font-size:.85rem}
+html.tv.gv #panel .desc{font-size:.9rem;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+html.tv .gbar{position:relative;z-index:16;background:var(--bg,#fafaf9)}
+/* TV: nothing sticks at the top – the page itself never scrolls, only the grid does */
+html.tv .info,html.tv .recTileBig{position:relative;top:auto}
