@@ -172,7 +172,9 @@
     const top = g.getBoundingClientRect().top + window.scrollY, hrs = g.querySelector('.hrs').offsetHeight;
     const below = (NX.phone() ? 5.5 : 2.6) * rem;
     const avail = Math.max(base * 3, window.innerHeight - (NX.phone() ? 0 : top - window.scrollY) - hrs - below);
-    const rowH = Math.max(base, Math.min(base * 1.6, avail / rows));
+    let rowH = Math.max(base, Math.min(base * 1.6, avail / rows));
+    // TV: always show whole rows (no half channel at the bottom) – squeeze or stretch the rows a little to fit
+    if (NX.tv && rows * rowH > avail) { const n = Math.max(1, Math.round(avail / base)); rowH = Math.max(base * 0.82, avail / n); }
     g.style.setProperty('--rowh', rowH + 'px');
     g.style.maxHeight = (hrs + avail + 8) + 'px';
     g.classList.toggle('tall', rowH >= base * 1.15);
@@ -567,7 +569,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.24.0';
+  NX.version = '2.24.1';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
