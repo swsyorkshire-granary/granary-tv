@@ -18,7 +18,7 @@
     const box = inCard ? card : $id('panel'), inPanel = a && box && box.contains(a);
     const btns = inPanel ? [...box.querySelectorAll('button,a')] : [], idx = btns.indexOf(a);
     if (NX.tab === 'guide') { NX.ui.render(); if (NX.refreshCard) NX.refreshCard(); }
-    else { NX.ui.renderLibrary(); if (inPanel && RecUI.isRecFilter(NX.libFilter)) RecUI.panel(); RecUI.refreshEpisodes(); }
+    else { NX.gridStale = true; NX.ui.renderLibrary(); if (inPanel && RecUI.isRecFilter(NX.libFilter)) RecUI.panel(); RecUI.refreshEpisodes(); }
     if (inPanel && idx >= 0) { const nb = [...box.querySelectorAll('button,a')]; const t = nb[Math.min(idx, nb.length - 1)]; if (t) t.focus({ preventScroll: true }); }
   });
 

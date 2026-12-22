@@ -105,6 +105,7 @@
 
   render = function () {
     const g = $('nxGrid'); if (!g) return;
+    NX.drawnAt = Date.now(); NX.gridStale = false;
     const wasTile = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('tile');
     const sameWeek = NX.weekShown === weekOffset, oldLeft = g.scrollLeft, oldTop = g.scrollTop;
     const hw = hourW(), now = new Date(), thisWeek = weekOffset === 0, end = DAYS * 1440;
@@ -517,7 +518,9 @@
     document.documentElement.classList.toggle('gv', tab === 'guide');   // guide: page fixed in place, only the grid scrolls
     if (tab === 'guide') { window.scrollTo(0, 0); document.body.classList.remove('scrolled'); }
     $('recBtn').innerHTML = tab === 'library' ? ICON_GRID + '<span>Grid</span>' : ICON_REC + '<span>Recordings</span>'; $('recBtn').setAttribute('aria-label', tab === 'library' ? 'Grid' : 'Recordings'); $('recBtn').title = tab === 'library' ? 'Grid' : 'Recordings'; $('recBtn').classList.toggle('toGuide', tab === 'library');
-    if (tab === 'guide') { render(); const c = NX.tiles.get(NX.sel); if (c && (NX.tv || document.documentElement.classList.contains('remoteNav'))) c.el.focus({ preventScroll: true }); }
+    // Coming back to the grid: keep the one already drawn (redrawing it all is slow on the TV) unless something changed
+    const fresh = !NX.gridStale && NX.tiles && NX.tiles.size && Date.now() - (NX.drawnAt || 0) < 300000;
+    if (tab === 'guide') { if (fresh) { const c0 = NX.tiles.get(NX.sel); if (c0) showGuidePanel(c0); } else render(); const c = NX.tiles.get(NX.sel); if (c && (NX.tv || document.documentElement.classList.contains('remoteNav'))) c.el.focus({ preventScroll: true }); }
     else { NX.libFilter = 'rec'; NX.recFolder = null; renderLibrary(); const f = $('libGrid').querySelector('.st.sel') || $('libGrid').querySelector('button'); if (f && (NX.tv || document.documentElement.classList.contains('remoteNav'))) f.focus({ preventScroll: true }); }
     try { history.replaceState(null, '', tab === 'library' ? '#library' : location.pathname + location.search); } catch (e) {}
   }
@@ -560,7 +563,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.18.0';
+  NX.version = '2.19.0';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
