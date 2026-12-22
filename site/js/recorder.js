@@ -12,6 +12,8 @@
   const PAD_BEFORE = 2 * 60000, PAD_AFTER = 5 * 60000;   // start 2 min early, finish 5 min late
   const KEEP_DELETED = 7 * 864e5;                          // deleted recordings can be restored for 7 days
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const memo = {};   // read-only parsed copy per key, reused while the stored text is unchanged (the TV is slow at re-parsing)
+  const peek = (k, d) => { try { const raw = localStorage.getItem(k); if (raw == null) return d; const m = memo[k]; if (m && m.raw === raw) return m.v; const v = JSON.parse(raw); memo[k] = { raw, v }; return v == null ? d : v; } catch (e) { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const nrm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const seriesKey = t => (typeof granarySeriesKey === 'function' ? granarySeriesKey(t) : nrm(t));
@@ -32,7 +34,7 @@
     let status = e.state === 'failed' ? 'failed' : now < e.start - PAD_BEFORE ? 'scheduled' : now < e.stop + PAD_AFTER ? 'recording' : 'completed';
     if (e.state === 'completed') status = 'completed';
     if (e.deletedAt) status = 'deleted';
-    return Object.assign({}, e, { status, watched: !!load(SEEN_KEY, {})[e.id], resumeAt: load(POS_KEY, {})[e.id] || 0 });
+    return Object.assign({}, e, { status, watched: !!(peek(SEEN_KEY, {}) || {})[e.id], resumeAt: (peek(POS_KEY, {}) || {})[e.id] || 0 });
   }
 
   // ── Demo store ──────────────────────────────────────────────────────

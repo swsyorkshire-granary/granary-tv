@@ -24,9 +24,13 @@
   } catch (e) {}
   if (NX.tv) document.documentElement.classList.add('tv');
   const inApp = () => !!(window.GranaryApp && window.GranaryApp.isApp);
-  const fmtT = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  const fmtDay = d => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-  const fmtWhen = d => d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  // Formatters made once: building one per call is very slow on the LG TV (seconds for the whole grid)
+  const F_DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const F_WHEN = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const F_WD = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' });
+  const fmtT = d => { const x = d instanceof Date ? d : new Date(d); return String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0'); };
+  const fmtDay = d => F_DAY.format(d);
+  const fmtWhen = d => F_WHEN.format(d);
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   // ── Hours shown ─────────────────────────────────────────────
@@ -61,7 +65,7 @@
     const el = $('nxDays'); el.innerHTML = '';
     const back = h('button', 'day wk', '‹'); back.title = 'Previous week'; back.setAttribute('aria-label', 'Previous week'); back.onclick = () => changeWeek(-1); el.append(back);
     for (let i = 0; i < 7; i++) {
-      const d = dateFor(i), b = h('button', 'day' + (i === selected ? ' on' : ''), weekOffset === 0 && i === 0 ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }));
+      const d = dateFor(i), b = h('button', 'day' + (i === selected ? ' on' : ''), weekOffset === 0 && i === 0 ? 'Today' : F_WD.format(d));
       b.onclick = () => { const tod = timeOfDay(); selected = i; renderDays(); scrollToHour(i * 24 + tod); NX.sel = null; NX.sel = defaultTile(); render(); };
       el.append(b);
     }
@@ -108,7 +112,7 @@
     g.style.setProperty('--hw', hw + 'px'); g.style.setProperty('--chw', chW() + 'px'); g.style.setProperty('--dayw', DAYS * 24 * hw + 'px');
     const hrs = h('div', 'hrs'), corner = h('div', 'corner'), line = h('div', 'hline');
     for (let hr = 0; hr < DAYS * 24; hr++) {
-      const s = h('span', hr % 24 ? '' : 'midnight', hr % 24 ? pad(hr % 24) + ':00' : dateFor(hr / 24).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }));
+      const s = h('span', hr % 24 ? '' : 'midnight', hr % 24 ? pad(hr % 24) + ':00' : F_WD.format(dateFor(hr / 24)));
       s.style.left = hr * hw + 'px'; line.append(s);
     }
     hrs.append(corner, line); g.append(hrs);
@@ -556,7 +560,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.17.0';
+  NX.version = '2.18.0';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;

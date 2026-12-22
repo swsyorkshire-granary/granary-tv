@@ -141,7 +141,7 @@
       } else if (it.kind === 'entry') {
         const e = it.e; art.append(h('em', 'state ' + (e.status === 'recording' ? 'live' : 'soon'), e.status === 'recording' ? '● RECORDING' : fmtWhen(new Date(e.start)).toUpperCase()));
         const linked = !!(e.series || Rec.isSeries(e.title));
-        sm.textContent = e.status === 'recording' ? 'Recording until ' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : e.channel + ' · ' + fmtLen(e.stop - e.start);
+        sm.textContent = e.status === 'recording' ? 'Recording until ' + NX.ui.fmtT(new Date(e.stop)) : e.channel + ' · ' + fmtLen(e.stop - e.start);
         if (linked) sm.append(h('span', 'linkNote on', ' · Series linked'));
         if (it.more && it.more.length) sm.append(h('span', 'linkNote', ' · ' + it.more.length + ' more after this'));
       } else {
@@ -214,7 +214,7 @@
       else acts.append(h('div', 'okHint', 'Tap Restore on the tile to put it back'));
     } else if (it.kind === 'entry') {
       const e = it.e;
-      text.append(h('div', 'meta', e.channel + ' · ' + fmtWhen(new Date(e.start)) + '–' + new Date(e.stop).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (e.status === 'recording' ? ' · recording now' : '')));
+      text.append(h('div', 'meta', e.channel + ' · ' + fmtWhen(new Date(e.start)) + '–' + NX.ui.fmtT(new Date(e.stop)) + (e.status === 'recording' ? ' · recording now' : '')));
       const linked = !!(e.series || Rec.isSeries(e.title));
       if (e.status === 'recording') title.append(h('span', 'tag rec', '● RECORDING'));
       else if (linked) title.append(h('span', 'tag rec', 'SERIES LINKED'));
