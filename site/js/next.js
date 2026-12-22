@@ -567,7 +567,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.20.0';
+  NX.version = '2.20.1';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
@@ -582,12 +582,12 @@
       e.preventDefault(); e.stopPropagation();
       selected = d; NX.sel = tileKey(cur.ch, tgt); NX.keepAt = Math.max(d * 24, Math.min(d * 24 + 21, mins(tgt)[0] / 60 - (e.key === 'ArrowRight' ? 0.25 : 2)));
       renderDays(); render();
-      n = NX.tiles.get(NX.sel); if (n) { n.el.focus({ preventScroll: true }); n.el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+      n = NX.tiles.get(NX.sel); if (n) { n.el.focus({ preventScroll: true }); n.el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (NX.tv) window.scrollTo(0, window.scrollY); }
       document.documentElement.classList.add('remoteNav'); return;
     }
     if (!n) return;
     e.preventDefault(); e.stopPropagation();
-    n.el.focus({ preventScroll: true }); n.el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    n.el.focus({ preventScroll: true }); n.el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (NX.tv) window.scrollTo(0, window.scrollY);
     document.documentElement.classList.add('remoteNav');
   }, true);
   NX.ui = { h, toast, badgeFor, shade, fmtWhen, fmtT, fmtDay, closeBtn, render: () => render(), renderLibrary: () => renderLibrary(),

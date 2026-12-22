@@ -473,3 +473,5 @@ html.tv .tile small{display:block;white-space:nowrap}
 html.tv .tile.narrow small{display:none}
 html.tv .tile .rlab{display:inline;margin-left:.4rem}
 html.tv .tile .rlab::before{content:'· ';color:#6b7280}
+/* TV: never let the page itself slide sideways (the LG browser was cutting off the left edge) */
+html.tv,html.tv body{overflow-x:hidden;max-width:100vw}
