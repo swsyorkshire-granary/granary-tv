@@ -167,6 +167,7 @@
   // The grid fills the screen below the panel; rows grow when there are only a few channels.
   function sizeRows(g) {
     const rows = g.querySelectorAll('.gr').length; if (!rows) return;
+    if (!g.offsetParent) { NX.gridStale = true; return; }   // hidden (on Recordings): can't measure – size it when the grid is shown again
     const rem = remPx();
     const base = (NX.tv ? 4.4 : NX.phone() ? 3.4 : 3.8) * rem;
     const top = g.getBoundingClientRect().top + window.scrollY, hrs = g.querySelector('.hrs').offsetHeight;
@@ -526,7 +527,7 @@
     $('recBtn').innerHTML = tab === 'library' ? ICON_GRID + '<span>Grid</span>' : ICON_REC + '<span>Recordings</span>'; $('recBtn').setAttribute('aria-label', tab === 'library' ? 'Grid' : 'Recordings'); $('recBtn').title = tab === 'library' ? 'Grid' : 'Recordings'; $('recBtn').classList.toggle('toGuide', tab === 'library');
     // Coming back to the grid: keep the one already drawn (redrawing it all is slow on the TV) unless something changed
     const fresh = !NX.gridStale && NX.tiles && NX.tiles.size && Date.now() - (NX.drawnAt || 0) < 300000;
-    if (tab === 'guide') { if (fresh) { const c0 = NX.tiles.get(NX.sel); if (c0) showGuidePanel(c0); } else render(); const c = NX.tiles.get(NX.sel); if (c && (NX.tv || document.documentElement.classList.contains('remoteNav'))) c.el.focus({ preventScroll: true }); }
+    if (tab === 'guide') { if (fresh) { const c0 = NX.tiles.get(NX.sel); if (c0) showGuidePanel(c0); sizeRows($('nxGrid')); } else render(); const c = NX.tiles.get(NX.sel); if (c && (NX.tv || document.documentElement.classList.contains('remoteNav'))) c.el.focus({ preventScroll: true }); }
     else { NX.libFilter = 'rec'; NX.recFolder = null; renderLibrary(); const f = $('libGrid').querySelector('.st.sel') || $('libGrid').querySelector('button'); if (f && (NX.tv || document.documentElement.classList.contains('remoteNav'))) f.focus({ preventScroll: true }); }
     try { history.replaceState(null, '', tab === 'library' ? '#library' : location.pathname + location.search); } catch (e) {}
   }
@@ -569,7 +570,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.24.2';
+  NX.version = '2.24.3';
   // TV: focusing a programme low down used to scroll the whole page up, sliding the dates under the panel.
   // On the grid only the grid itself scrolls, so put the page straight back.
   const pageBack = () => { if (NX.tv && NX.tab === 'guide') { if (window.scrollY) window.scrollTo(0, 0); if (document.body.scrollTop) document.body.scrollTop = 0; if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0; const m = document.querySelector('main'); if (m && m.scrollTop) m.scrollTop = 0; } };
