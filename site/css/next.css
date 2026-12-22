@@ -218,7 +218,7 @@ html.tv .tile{font-size:1rem}
 
 #pairPanel{align-items:flex-start;padding-top:max(1rem,env(safe-area-inset-top))}#pairInput{font-size:1.6rem!important}
 .pairBox>button{display:block;width:100%;text-align:left;padding:.8rem 1rem;border-radius:.8rem;border:0;font-weight:600}
-.nxBarRoom body{padding-top:5.5rem}
+.nxBarRoom body{padding-top:0}   /* the LG browser bar hides itself once you use the page; padding for it just left a gap */
 .keys{display:none}.nxKeysOnly{display:none}html.nxColourKeys .nxKeysOnly{display:block}
 html.nxColourKeys .keys{display:flex;gap:1.1rem;margin-left:auto;margin-right:1rem;align-items:flex-start}
 .keys span{display:flex;flex-direction:column;align-items:center;font-size:.72rem;font-weight:600;color:var(--mut,#666);gap:.25rem;cursor:pointer;line-height:1}
@@ -486,3 +486,15 @@ html.tv .recTileBig .tIcon.tv,html.tv .recTileBig .tIcon.gridPic{height:5.1rem}
 html.tv .recTileBig{width:11rem;margin-bottom:.6rem}
 html.tv .gbar{margin-bottom:.35rem}
 html.tv .day{padding:.35rem .9rem}
+
+/* TV: compact header – colour keys as a single line */
+html.tv .top{padding:.3rem 1.7rem .2rem;min-height:0}
+html.tv .logo{font-size:1.25rem}
+html.nxColourKeys.tv .keys{align-items:center}
+html.tv .keys span{flex-direction:row;gap:.45rem}
+html.tv .keys i{width:2.2rem;height:.95rem}
+html.tv .dial{width:2.3rem;height:2.3rem;font-size:.85rem}
+html.tv .iconBtn{width:2.3rem;height:2.3rem}
+html.tv.gv #panel,html.tv.gv .recTileBig,html.tv:not(.gv) #panel,html.tv .recTileBig{height:6.2rem}
+html.tv .recTileBig .tIcon.tv,html.tv .recTileBig .tIcon.gridPic{height:4.4rem}
+html.tv .recTileBig{margin-bottom:.4rem}
