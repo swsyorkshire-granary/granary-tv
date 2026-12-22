@@ -65,8 +65,10 @@
     async addSeries(s) { const db = demoDb(); s.id = 's' + Date.now().toString(36); db.series.push(s); store(DB_KEY, db); return s; },
     async removeSeries(key) { const db = demoDb(); db.series = db.series.filter(x => x.key !== key); store(DB_KEY, db); },
     source(e) {
-      // The same sample picture for every recording; a real one comes from the laptop.
-      return pickPlayer() === 'ts' ? { type: 'ts', url: 'demo/rec.ts' } : { type: 'hls', url: 'demo/hls/index.m3u8' };
+      // Sample pictures (a real one comes from the laptop): programmes of 45 min or more get the
+      // 45-minute clip with advert breaks at 12:00 and 27:00, to try skipping and resuming; shorter ones the 2½-minute clip.
+      const dir = e && e.stop - e.start >= 45 * 60000 ? 'demo/long/' : 'demo/';
+      return pickPlayer() === 'ts' ? { type: 'ts', url: dir + 'rec.ts' } : { type: 'hls', url: dir + 'hls/index.m3u8' };
     },
   };
 
