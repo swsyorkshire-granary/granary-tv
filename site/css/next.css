@@ -452,3 +452,24 @@ html.tv .tileDel{display:none}
 
 .chip.delChip,.chip.delChip.on{background:transparent;color:#6b7280;font-weight:400;border-color:transparent;box-shadow:none}
 .chip.delChip.on{color:#3f4654;text-decoration:underline;text-underline-offset:.3em}
+
+/* TV: readable across the room (Dec 2026) */
+html.tv .tile{font-size:1.3rem;font-weight:700;color:#111827;background:#dde2e9;border-radius:.6rem}
+html.tv .tile small{font-size:1rem;font-weight:600;opacity:.85}
+html.tv .tile.past{color:#4b5563;background:#e9ecf0}
+html.tv .tile.sel{background:#fff;color:#111827;box-shadow:inset 0 0 0 .3rem #111827}
+html.tv .tile.recd{background:#fde2e2}
+html.tv .tile .rlab{font-size:1rem}
+html.tv #nxGrid .hrs{height:2.6rem}
+html.tv .hrs span{font-size:1.15rem;color:#374151;top:.5rem}
+html.tv .badge{width:3.6rem;height:3.2rem;font-size:1.05rem;border-radius:.75rem}
+html.tv .day{font-size:1.15rem;padding:.5rem 1rem}
+html.nxColourKeys.tv .keys{gap:1.8rem}
+html.tv .keys span{font-size:1.15rem;font-weight:700;color:#1f2937;gap:.35rem}
+html.tv .keys i{width:3.2rem;height:1.1rem;border-radius:.55rem}
+html.tv .tile{flex-direction:column;align-items:flex-start;justify-content:center}
+html.tv .tile span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+html.tv .tile small{display:block;white-space:nowrap}
+html.tv .tile.narrow small{display:none}
+html.tv .tile .rlab{display:inline;margin-left:.4rem}
+html.tv .tile .rlab::before{content:'· ';color:#6b7280}
