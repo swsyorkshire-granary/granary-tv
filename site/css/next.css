@@ -475,3 +475,14 @@ html.tv .tile .rlab{display:inline;margin-left:.4rem}
 html.tv .tile .rlab::before{content:'· ';color:#6b7280}
 /* TV: never let the page itself slide sideways (the LG browser was cutting off the left edge) */
 html.tv,html.tv body{overflow-x:hidden;max-width:100vw}
+/* TV: slimmer top so more of the grid shows */
+html.tv .top{padding:.45rem 1.7rem .3rem}
+html.tv main{padding-top:0}
+html.tv.gv #panel,html.tv.gv .recTileBig,html.tv:not(.gv) #panel,html.tv .recTileBig{height:7rem}
+html.tv #panel{padding-top:.6rem;padding-bottom:.6rem}
+html.tv.gv #panel h1{font-size:1.75rem;line-height:1.15;margin:.1rem 0}
+html.tv.gv #panel .desc{-webkit-line-clamp:1;margin:.1rem 0 0}
+html.tv .recTileBig .tIcon.tv,html.tv .recTileBig .tIcon.gridPic{height:5.1rem}
+html.tv .recTileBig{width:11rem;margin-bottom:.6rem}
+html.tv .gbar{margin-bottom:.35rem}
+html.tv .day{padding:.35rem .9rem}
