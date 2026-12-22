@@ -112,7 +112,7 @@
     NX.drawnAt = Date.now(); NX.gridStale = false;
     const wasTile = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('tile');
     const sameWeek = NX.weekShown === weekOffset && (!oneDay() || NX.dayShown === selected), oldLeft = g.scrollLeft, oldTop = g.scrollTop;
-    const hw = hourW(), now = new Date(), thisWeek = weekOffset === 0, off = offH() * 60, end = off + spanH() * 60;
+    const hw = hourW(), now = new Date(), thisWeek = weekOffset === 0, off = offH() * 60, end = off + spanH() * 60, rm = remPx();
     g.innerHTML = ''; NX.tiles.clear();
     g.style.setProperty('--hw', hw + 'px'); g.style.setProperty('--chw', chW() + 'px'); g.style.setProperty('--dayw', spanH() * hw + 'px');
     const hrs = h('div', 'hrs'), corner = h('div', 'corner'), line = h('div', 'hline');
@@ -129,7 +129,8 @@
       dayProgrammes(ch).forEach(p => {
         const [a0, b0] = mins(p), a = Math.max(off, a0), b = Math.min(b0, end); if (b <= a) return;
         const t = h('button', 'tile'); const k = tileKey(ch, p);
-        t.style.left = ((a - off) / 60 * hw) + 'px'; t.style.width = ((b - a) / 60 * hw - 4) + 'px';
+        const tw = (b - a) / 60 * hw - 4; t.style.left = ((a - off) / 60 * hw) + 'px'; t.style.width = tw + 'px';
+        if (tw < 2.6 * rm) t.classList.add('tiny'); if (tw < 5.5 * rm) t.classList.add('narrow');   // set here: measuring every tile afterwards was slow on the TV
         if (thisWeek && p.end <= now) t.classList.add('past');
         if (NX.sel === k) t.classList.add('sel');
         const rs = window.RecUI && RecUI.mark(ch, p); if (rs) t.classList.add('recd', 'rs-' + rs);
@@ -175,7 +176,6 @@
     g.style.setProperty('--rowh', rowH + 'px');
     g.style.maxHeight = (hrs + avail + 8) + 'px';
     g.classList.toggle('tall', rowH >= base * 1.15);
-    g.querySelectorAll('.tile').forEach(t => { const w = t.offsetWidth; t.classList.toggle('tiny', w < 2.6 * rem); t.classList.toggle('narrow', w < 5.5 * rem); });
   }
   function defaultTile() {
     const now = new Date(), all = [...NX.tiles.entries()], at = leftHour() * 60;
@@ -567,7 +567,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.23.0';
+  NX.version = '2.24.0';
   // Remote: Left / Right always go to the previous / next programme on the same channel – across midnight too.
   addEventListener('keydown', e => {
     if (NX.tab !== 'guide' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;

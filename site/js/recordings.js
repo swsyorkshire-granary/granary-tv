@@ -291,7 +291,7 @@
     P.innerHTML = '<video playsinline webkit-playsinline preload="auto"></video>' +
       '<div class="pTop"><b class="pTitle"></b><span class="pSub"></span></div>' +
       '<div class="pMsg"></div>' +
-      '<div class="pBottom"><div class="pBar"><i></i></div><div class="pTimes"><span class="pNow">0:00</span><span class="pLen"></span></div>' +
+      '<div class="pBottom"><div class="pBar" tabindex="0" role="slider" aria-label="Position – Left and Right to move, hold to go faster"><i></i></div><div class="pTimes"><span class="pNow">0:00</span><span class="pLen"></span></div>' +
       '<div class="pBtns"><button class="pb" data-a="back">⟲ 30s</button><button class="pb pp" data-a="toggle">❚❚ Pause</button><button class="pb" data-a="fwd">30s ⟳</button>' +
       '<button class="pb" data-a="skip">⏭ Skip 2 min</button><button class="pb" data-a="restart" hidden>⏮ Start again</button><button class="pb close" data-a="close">✕ Close</button></div></div>';
     document.body.append(P);
@@ -303,7 +303,7 @@
     v.addEventListener('error', () => fail('this screen couldn’t play it (' + (v.error ? 'code ' + v.error.code : 'unknown') + ')'));
     v.onclick = () => act('toggle');
     P.addEventListener('pointermove', () => wake()); P.addEventListener('keydown', () => wake(), true);
-    document.addEventListener('keydown', keys, true);
+    window.addEventListener('keydown', keys, true);   // window: ahead of the remote's arrow-key focus moving (tvnav)
   }
   const vid = () => P.querySelector('video');
   const dur = () => { const v = vid(); return isFinite(v.duration) && v.duration > 0 ? v.duration : (v.seekable && v.seekable.length ? v.seekable.end(v.seekable.length - 1) : 0); };
@@ -315,6 +315,7 @@
   }
   function tick() {
     const v = vid(), d = dur();
+    if (scrub) return;   // the bar shows where you're moving to
     P.querySelector('.pNow').textContent = clock(v.currentTime);
     P.querySelector('.pLen').textContent = d ? clock(d) + (cur && cur.status === 'recording' ? ' so far' : '') : '';
     P.querySelector('.pBar i').style.width = d ? Math.min(100, v.currentTime / d * 100) + '%' : '0';
@@ -330,14 +331,55 @@
     else if (a === 'restart') { v.currentTime = 0; P.querySelector('[data-a=restart]').hidden = true; }
     else if (a === 'close') RecUI.close();
   }
+  // Scrubbing: Left / Right on the bar (or the remote's ⏪ ⏩) move along; hold to go faster.
+  // The picture jumps once you let go, so a slow TV isn't asked to seek dozens of times.
+  let scrub = null, scrubT = null;
+  function scrubBy(dir, held) {
+    const v = vid(), d = dur(); if (!d) return;
+    const now = Date.now();
+    if (!scrub) scrub = { t: v.currentTime, was: !v.paused };
+    let rate = 0;
+    if (!held) { scrub.t += dir * 30; scrub.from = now; scrub.at = now; }            // a tap: 30 seconds
+    else {                                                                            // held: speeds up the longer you hold
+      const heldFor = now - (scrub.from || now), dt = Math.min(250, now - (scrub.at || now));
+      rate = heldFor < 1000 ? 60 : heldFor < 2500 ? 120 : heldFor < 5000 ? 300 : 600;   // seconds of programme per second held
+      scrub.t += dir * rate * dt / 1000; scrub.at = now;
+    }
+    scrub.t = Math.max(0, Math.min(d - 1, scrub.t));
+    P.querySelector('.pBar i').style.width = scrub.t / d * 100 + '%';
+    P.querySelector('.pNow').textContent = clock(scrub.t);
+    msg((dir > 0 ? '⏩ ' : '⏪ ') + clock(scrub.t) + (rate ? '   ×' + rate : ''));
+    P.classList.add('scrubbing'); wake(true);
+    clearTimeout(scrubT); scrubT = setTimeout(scrubDone, held ? 700 : 500);
+  }
+  function scrubDone() {
+    clearTimeout(scrubT); if (!scrub) return;
+    const v = vid(), s0 = scrub; scrub = null; P.classList.remove('scrubbing');
+    v.currentTime = s0.t; if (s0.was && v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+    wake(); tick();
+  }
   function keys(e) {
     if (!P || !P.classList.contains('open')) return;
     const k = e.key, c = e.keyCode;
+    const ff = k === 'MediaFastForward' || c === 417 || c === 228, rw = k === 'MediaRewind' || c === 412 || c === 227;
+    const onBar = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('pBar');
+    if (ff || rw || (onBar && (k === 'ArrowRight' || k === 'ArrowLeft'))) {
+      e.preventDefault(); e.stopPropagation();
+      const held = e.repeat || (scrub && scrub.last && Date.now() - scrub.last < 350);
+      scrubBy(ff || k === 'ArrowRight' ? 1 : -1, !!held); scrub.last = Date.now(); return;
+    }
+    if (onBar && k === 'Enter') { e.preventDefault(); e.stopPropagation(); if (scrub) scrubDone(); else act('toggle'); return; }
     const map = { MediaPlayPause: 'toggle', MediaPlay: 'toggle', MediaPause: 'toggle', MediaRewind: 'back', MediaFastForward: 'fwd', MediaTrackNext: 'skip', MediaStop: 'close' };
     const byCode = { 415: 'toggle', 19: 'toggle', 412: 'back', 417: 'fwd', 413: 'close', 179: 'toggle', 227: 'back', 228: 'fwd' };
     const a = map[k] || byCode[c] || (k === ' ' && document.activeElement === document.body ? 'toggle' : null);
     if (a) { e.preventDefault(); e.stopPropagation(); act(a); return; }
-    if (!P.classList.contains('awake') && /^Arrow|Enter/.test(k)) { e.preventDefault(); e.stopPropagation(); wake(); const f = P.querySelector('.pp'); if (f) f.focus(); }
+    if (!P.classList.contains('awake') && /^Arrow|Enter/.test(k)) {
+      e.preventDefault(); e.stopPropagation(); wake();
+      const bar = P.querySelector('.pBar');
+      if (k === 'ArrowRight' || k === 'ArrowLeft') { bar.focus(); scrubBy(k === 'ArrowRight' ? 1 : -1, false); scrub.last = Date.now(); }
+      else if (k === 'Enter') { const f = P.querySelector('.pp'); if (f) f.focus(); }
+      else bar.focus();
+    }
   }
   function loadHlsJs() {
     if (window.Hls) return Promise.resolve();

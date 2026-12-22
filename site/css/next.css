@@ -498,3 +498,11 @@ html.tv .iconBtn{width:2.3rem;height:2.3rem}
 html.tv.gv #panel,html.tv.gv .recTileBig,html.tv:not(.gv) #panel,html.tv .recTileBig{height:6.2rem}
 html.tv .recTileBig .tIcon.tv,html.tv .recTileBig .tIcon.gridPic{height:4.4rem}
 html.tv .recTileBig{margin-bottom:.4rem}
+
+/* Player position bar: focusable, Left/Right to move (hold to go faster) */
+.player .pBar{cursor:pointer;outline:none;transition:height .15s}
+.player .pBar i{position:relative}
+.player .pBar:focus{height:.9rem;box-shadow:0 0 0 3px #fff6}
+.player .pBar:focus i::after,.player.scrubbing .pBar i::after{content:'';position:absolute;right:-.6rem;top:50%;width:1.3rem;height:1.3rem;margin-top:-.65rem;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0008}
+.player.scrubbing .pNow{color:#fde047;font-weight:800}
+html.tv .player .pMsg{font-size:1.9rem;padding:.6rem 1.4rem}
