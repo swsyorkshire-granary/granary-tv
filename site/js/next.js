@@ -570,7 +570,7 @@
       if (!error && data && data.user) currentUser = data.user;
     } catch (e) { console.warn('Granary TV: could not save channels to your account –', e.message || e); }
   }
-  NX.version = '2.24.3';
+  NX.version = '2.25.0';
   // TV: focusing a programme low down used to scroll the whole page up, sliding the dates under the panel.
   // On the grid only the grid itself scrolls, so put the page straight back.
   const pageBack = () => { if (NX.tv && NX.tab === 'guide') { if (window.scrollY) window.scrollTo(0, 0); if (document.body.scrollTop) document.body.scrollTop = 0; if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0; const m = document.querySelector('main'); if (m && m.scrollTop) m.scrollTop = 0; } };

@@ -32,6 +32,8 @@ const LISTINGS_FRESH_MS=45*60*1000;
 function cacheKey(chId,from){return 'granary-listings:'+chId+':'+dateKey(from)}
 function readCache(chId,from){try{const c=JSON.parse(localStorage.getItem(cacheKey(chId,from))||'null');return c&&Array.isArray(c.items)?c:null}catch(e){return null}}
 function writeCache(chId,from,items){try{localStorage.setItem(cacheKey(chId,from),JSON.stringify({t:Date.now(),items}))}catch(e){try{Object.keys(localStorage).filter(k=>k.startsWith('granary-listings:')).forEach(k=>localStorage.removeItem(k));localStorage.setItem(cacheKey(chId,from),JSON.stringify({t:Date.now(),items}))}catch(e2){}}}
+// Newest saved copy for a channel from any day – yesterday's still covers most of this week, so the grid can show at once
+function readAnyCache(chId){try{const p='granary-listings:'+chId+':';const k=Object.keys(localStorage).filter(x=>x.startsWith(p)).sort().pop();if(!k)return null;const c=JSON.parse(localStorage.getItem(k)||'null');return c&&Array.isArray(c.items)?c:null}catch(e){return null}}
 function pruneCache(){try{const today=dateKey(dateFor(0));Object.keys(localStorage).filter(k=>k.startsWith('granary-listings:')&&k.split(':')[2]<today).forEach(k=>localStorage.removeItem(k))}catch(e){}}
 function channelLabel(c){return c.name||c.title||c.channel_name||c.display_name||''}
 // Score how well a directory channel fits a wanted channel. Higher is better; 0 = no match.
@@ -161,7 +163,11 @@ async function loadDirectory(){
 async function loadListings(force){
  $('status').textContent='Loading seven days…';$('notice').style.display='none';dataByChannel={};
  const from=dateFor(0),to=dateFor(7);to.setSeconds(0,0);to.setMinutes(to.getMinutes()-1);
- const active=channels.filter(c=>c.id!=null);let errors=[],stale=[];pruneCache();
+ const active=channels.filter(c=>c.id!=null);let errors=[],stale=[];
+ // Show what we already have straight away (even yesterday's copy), then fill in fresh listings as they arrive.
+ let shown=0;active.forEach(ch=>{const c=readCache(ch.id,from)||readAnyCache(ch.id);if(c){dataByChannel[ch.id]=c.items.map(normalize).filter(Boolean);shown++}});
+ if(shown){render();$('status').textContent='Updating listings…'}
+ let redraw=null;const soon=()=>{if(redraw)return;redraw=setTimeout(()=>{redraw=null;render()},1500)};
  const fetchChannel=async ch=>{
   const cached=readCache(ch.id,from);
   if(cached&&!force&&Date.now()-cached.t<LISTINGS_FRESH_MS){dataByChannel[ch.id]=cached.items.map(normalize).filter(Boolean);return}
@@ -170,15 +176,16 @@ async function loadListings(force){
    let all=[];
    for(let page=1;page<=10;page++){params.set('page',String(page));const j=await getJSON(API+'/listings?'+params.toString());const arr=getArr(j);all.push(...arr);const meta=j.meta||j.pagination||{};const last=Number(meta.last_page||meta.total_pages||meta.pages||1);if(page>=last||arr.length<100)break}
    writeCache(ch.id,from,all);
-   dataByChannel[ch.id]=all.map(normalize).filter(Boolean);
+   dataByChannel[ch.id]=all.map(normalize).filter(Boolean);soon();
   }catch(e){
-   if(cached){dataByChannel[ch.id]=cached.items.map(normalize).filter(Boolean);stale.push(ch.display)}
+   const old=cached||readAnyCache(ch.id);
+   if(old){dataByChannel[ch.id]=old.items.map(normalize).filter(Boolean);stale.push(ch.display)}
    else errors.push(ch.display+': '+e.message);
   }
  };
  // Two channels at a time keeps the free listings service happy.
  const queue=[...active];await Promise.all([0,1].map(async()=>{while(queue.length)await fetchChannel(queue.shift())}));
- render();
+ clearTimeout(redraw);redraw=null;pruneCache();render();
  if(stale.length&&!errors.length){$('notice').style.display='block';$('notice').textContent='Showing saved listings for '+stale.join(', ')+' – the listings service is busy; press Refresh in a minute for the latest.'}
  if(typeof granarySeriesBackground==='function')setTimeout(()=>granarySeriesBackground(),0);
  if(errors.length){$('status').textContent='Some listings unavailable';$('notice').style.display='block';$('notice').textContent=errors.join(' · ')+' – press Refresh in a minute.'}
