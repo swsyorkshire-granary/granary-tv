@@ -424,16 +424,68 @@
   RecUI.settings = function () {
     const list = document.querySelector('#settingsPanel .settingsList'); if (!list || $id('recSetting')) return;
     const b = document.createElement('button'); b.id = 'recSetting';
-    const label = () => { b.textContent = 'Recordings: ' + ({ off: 'Off', demo: 'Demo (sample recordings)', server: 'Home recorder' + (Rec.serverUrl ? ' (' + Rec.serverUrl.replace(/^https?:\/\//, '') + ')' : '') }[Rec.mode] || Rec.mode); };
-    b.onclick = () => {
-      const next = { off: 'demo', demo: 'off', server: 'off' }[Rec.mode] || 'off';
-      Rec.setMode(next); label();
-      if (next === 'demo' && window.NX) { NX.libFilter = 'rec'; }
-      if (NX.ui) { NX.ui.toast(next === 'demo' ? 'Recordings demo on – try ● Record in the Guide, and 📼 Recorded in the Library' : 'Recordings hidden'); }
+    const label = () => {
+      b.textContent = 'Recordings: ' + ({ off: 'Off', demo: 'Demo (sample recordings)', server: 'Home recorder' + (Rec.serverUrl ? ' (' + Rec.serverUrl.replace(/^https?:\/\//, '').replace(/:\d+$/, '') + ')' : '') }[Rec.mode] || Rec.mode);
+      row.style.display = Rec.mode === 'server' || !NX.tv ? '' : 'none';
     };
+    b.onclick = () => {
+      const next = { off: 'demo', demo: Rec.serverUrl ? 'server' : 'off', server: 'off' }[Rec.mode] || 'off';
+      Rec.setMode(next); label();
+      if (next === 'server') RecUI.testServer(true);
+      if (NX.ui) NX.ui.toast({ demo: 'Recordings demo on – sample recordings to try things out', server: 'Using your home recorder', off: 'Recordings hidden' }[next]);
+    };
+    // Home recorder address (the Granary bridge on the laptop). Saved to your account so your other devices pick it up.
+    const row = document.createElement('div'); row.id = 'recServerRow'; row.className = 'recServerRow';
+    const inp = document.createElement('input'); inp.type = 'url'; inp.placeholder = 'https://yourname.duckdns.org:8443'; inp.value = Rec.serverUrl;
+    inp.setAttribute('aria-label', 'Home recorder address');
+    const save = document.createElement('button'); save.textContent = 'Connect';
+    const st = document.createElement('span'); st.className = 'recServerStatus';
+    save.onclick = async () => {
+      let u = inp.value.trim().replace(/\/+$/, ''); if (!u) return;
+      if (!/^https:\/\//.test(u)) u = 'https://' + u.replace(/^http:\/\//, '');
+      if (!/:\d+$/.test(u)) u += ':8443';
+      inp.value = u; st.textContent = 'Checking…';
+      const ok = await RecUI.ping(u);
+      if (!ok) { st.textContent = '✗ Can\'t reach the recorder at that address – is the laptop on?'; return; }
+      Rec.setServer(u); Rec.setMode('server'); label(); st.textContent = ok.tvheadend ? '✓ Connected' : '✓ Bridge found, but TVHeadend isn\'t answering';
+      RecUI.shareServer(u);
+    };
+    const lab = document.createElement('span'); lab.textContent = 'Home recorder address';
+    row.append(lab, inp, save, st);
     label();
-    const sky = $id('skyStatus'); list.insertBefore(b, sky || null);
+    const sky = $id('skyStatus'); list.insertBefore(b, sky || null); list.insertBefore(row, sky || null);
   };
+  RecUI.ping = async function (u) {
+    try {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
+      const r = await fetch(u.replace(/\/+$/, '') + '/granary/ping', { signal: c.signal, cache: 'no-store' }); clearTimeout(t);
+      const j = await r.json(); return j && j.ok ? j : null;
+    } catch (e) { return null; }
+  };
+  RecUI.testServer = async function (quiet) {
+    const ok = Rec.serverUrl && await RecUI.ping(Rec.serverUrl);
+    const st = document.querySelector('#recServerRow .recServerStatus');
+    if (st) st.textContent = ok ? (ok.tvheadend ? '✓ Connected' : '✓ Bridge found, but TVHeadend isn\'t answering') : '✗ Can\'t reach the home recorder';
+    if (!ok && !quiet && NX.ui) NX.ui.toast('Can\'t reach the home recorder – is the laptop on?');
+    return ok;
+  };
+  // Keep the address on your account, so the LG, Fire Stick and iPads all find the recorder without typing it.
+  RecUI.shareServer = async function (u) {
+    try { if (typeof currentUser !== 'undefined' && currentUser && window.granaryClient) await granaryClient.auth.updateUser({ data: { granary_recorder_url: u } }); } catch (e) {}
+  };
+  RecUI.adoptServer = function () {
+    try {
+      const u = typeof currentUser !== 'undefined' && currentUser && currentUser.user_metadata && currentUser.user_metadata.granary_recorder_url;
+      if (!u) return false;
+      const ADOPT = 'granary-recorder-adopted';
+      if (localStorage.getItem(ADOPT) === u) return true;     // already joined (and maybe switched off since – respect that)
+      localStorage.setItem(ADOPT, u); Rec.setServer(u); Rec.setMode('server');
+      const b = $id('recSetting'); if (b) { b.remove(); const r = $id('recServerRow'); if (r) r.remove(); RecUI.settings(); }
+      if (window.NX && NX.ui) NX.ui.toast('Found your home recorder');
+      return true;
+    } catch (e) { return false; }
+  };
+  { let tries = 0; const t = setInterval(() => { if (RecUI.adoptServer() || ++tries > 60) clearInterval(t); }, 3000); }
   document.addEventListener('DOMContentLoaded', () => RecUI.settings());
   if (document.readyState !== 'loading') RecUI.settings();
 })();
