@@ -26,7 +26,7 @@ while true; do
 done
 
 say "DuckDNS (gives the laptop a name with a proper certificate)"
-LANIP=$(ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | grep -E '^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)' | head -1)
+LANIP=$(ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | grep -v '^10\.255\.255\.254$' | grep -E '^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)' | sort -t. -k1,1nr | head -1)
 [ -n "$LANIP" ] || die "Couldn't find this laptop's home network address"
 echo "This laptop's home address is $LANIP"
 while true; do
@@ -41,11 +41,11 @@ HOST="$DD.duckdns.org"
 # Keep DuckDNS pointing at the laptop if its address changes
 cat > "$CONF/duckdns.sh" <<EOF
 #!/bin/sh
-IP=\$(ip -4 -o addr show scope global | awk '{print \$4}' | cut -d/ -f1 | grep -E '^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)' | head -1)
+IP=\$(ip -4 -o addr show scope global | awk '{print \$4}' | cut -d/ -f1 | grep -v '^10\.255\.255\.254\$' | grep -E '^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)' | sort -t. -k1,1nr | head -1)
 [ -n "\$IP" ] && curl -s "https://www.duckdns.org/update?domains=$DD&token=$TOKEN&ip=\$IP" >/dev/null
 EOF
 chmod 700 "$CONF/duckdns.sh"
-( crontab -l 2>/dev/null | grep -v granary-bridge/duckdns.sh; echo "*/30 * * * * $CONF/duckdns.sh" ) | crontab -
+{ crontab -l 2>/dev/null | grep -v granary-bridge/duckdns.sh || true; echo "*/30 * * * * $CONF/duckdns.sh"; } | crontab -
 
 say "Getting a certificate for $HOST (takes a minute or two)…"
 if [ ! -x "$HOME/.acme.sh/acme.sh" ]; then
