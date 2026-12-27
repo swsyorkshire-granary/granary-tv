@@ -30,8 +30,8 @@ LANIP=$(ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | grep 
 [ -n "$LANIP" ] || die "Couldn't find this laptop's home network address"
 echo "This laptop's home address is $LANIP"
 while true; do
-  DD=$(ask "DuckDNS name (just the part before .duckdns.org): "); DD=${DD%%.duckdns.org}; DD=$(echo "$DD" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9-')
-  TOKEN=$(ask "DuckDNS token: "); TOKEN=$(echo "$TOKEN" | tr -cd 'a-f0-9-')
+  DD=$(ask "DuckDNS name (just the part before .duckdns.org): "); DD=$(printf '%s' "$DD" | sed -e 's/\x1b\[20[01]~//g' -e 's/\.duckdns\.org.*//' | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9-')
+  TOKEN=$(ask "DuckDNS token: "); TOKEN=$(echo "$TOKEN" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1 || true)   # pasting can add hidden characters
   r=$(curl -s "https://www.duckdns.org/update?domains=$DD&token=$TOKEN&ip=$LANIP" || true)
   [ "$r" = OK ] && { echo "✓ $DD.duckdns.org now points at $LANIP"; break; }
   echo "✗ DuckDNS said '${r:-nothing}' – check the name and token"
