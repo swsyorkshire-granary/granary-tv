@@ -6,7 +6,7 @@ BASE="https://swsyorkshire-granary.github.io/granary-tv/bridge"
 CONF="$HOME/.config/granary-bridge"
 say() { printf '\n\033[1;34m== %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31m✗ %s\033[0m\n' "$*"; exit 1; }
-ask() { local v; read -rp "$1" v </dev/tty; printf '%s' "$v"; }
+ask() { local v=''; while [ -z "$v" ]; do read -rp "$1" v </dev/tty; v=$(printf '%s' "$v" | sed 's/\x1b\[20[01]~//g' | tr -d '\r'); done; printf '%s' "$v"; }   # skips blank lines (pasting can add one)
 asks() { local v; read -rsp "$1" v </dev/tty; echo >&2; printf '%s' "$v"; }
 
 say "Granary bridge setup"
@@ -30,11 +30,11 @@ LANIP=$(ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | grep 
 [ -n "$LANIP" ] || die "Couldn't find this laptop's home network address"
 echo "This laptop's home address is $LANIP"
 while true; do
-  DD=$(ask "DuckDNS name (just the part before .duckdns.org): "); DD=$(printf '%s' "$DD" | sed -e 's/\x1b\[20[01]~//g' -e 's/\.duckdns\.org.*//' | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9-')
-  TOKEN=$(ask "DuckDNS token: "); TOKEN=$(echo "$TOKEN" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1 || true)   # pasting can add hidden characters
+  DD=${DD_NAME:-}; [ -n "$DD" ] || DD=$(ask "DuckDNS name (just the part before .duckdns.org): "); DD=$(printf '%s' "$DD" | sed -e 's/\x1b\[20[01]~//g' -e 's/\.duckdns\.org.*//' | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9-')
+  TOKEN=${DD_TOKEN:-}; [ -n "$TOKEN" ] || TOKEN=$(ask "DuckDNS token: "); TOKEN=$(echo "$TOKEN" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1 || true)   # pasting can add hidden characters
   r=$(curl -s "https://www.duckdns.org/update?domains=$DD&token=$TOKEN&ip=$LANIP" || true)
   [ "$r" = OK ] && { echo "✓ $DD.duckdns.org now points at $LANIP"; break; }
-  echo "✗ DuckDNS said '${r:-nothing}' – check the name and token"
+  echo "✗ DuckDNS said '${r:-nothing}' for name '$DD' and token '${TOKEN:-(blank)}' – check them"; DD_NAME=''; DD_TOKEN=''
 done
 HOST="$DD.duckdns.org"
 
