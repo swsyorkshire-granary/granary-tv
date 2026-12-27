@@ -32,8 +32,8 @@ echo "This laptop's home address is $LANIP"
 while true; do
   DD=${DD_NAME:-}; [ -n "$DD" ] || DD=$(ask "DuckDNS name (just the part before .duckdns.org): "); DD=$(printf '%s' "$DD" | sed -e 's/\x1b\[20[01]~//g' -e 's/\.duckdns\.org.*//' | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9-')
   TOKEN=${DD_TOKEN:-}; [ -n "$TOKEN" ] || TOKEN=$(ask "DuckDNS token: "); TOKEN=$(echo "$TOKEN" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1 || true)   # pasting can add hidden characters
-  r=$(curl -s "https://www.duckdns.org/update?domains=$DD&token=$TOKEN&ip=$LANIP" || true)
-  [ "$r" = OK ] && { echo "✓ $DD.duckdns.org now points at $LANIP"; break; }
+  r=$(curl -s "https://www.duckdns.org/update?domains=$DD&token=$TOKEN" || true)   # public address – the BT hub won't look up home addresses
+  [ "$r" = OK ] && { echo "✓ $DD.duckdns.org now points at your home's public address"; break; }
   echo "✗ DuckDNS said '${r:-nothing}' for name '$DD' and token '${TOKEN:-(blank)}' – check them"; DD_NAME=''; DD_TOKEN=''
 done
 HOST="$DD.duckdns.org"
@@ -42,7 +42,7 @@ HOST="$DD.duckdns.org"
 cat > "$CONF/duckdns.sh" <<EOF
 #!/bin/sh
 IP=\$(ip -4 -o addr show scope global | awk '{print \$4}' | cut -d/ -f1 | grep -v '^10\.255\.255\.254\$' | grep -E '^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)' | sort -t. -k1,1nr | head -1)
-[ -n "\$IP" ] && curl -s "https://www.duckdns.org/update?domains=$DD&token=$TOKEN&ip=\$IP" >/dev/null
+curl -s "https://www.duckdns.org/update?domains=$DD&token=$TOKEN" >/dev/null
 EOF
 chmod 700 "$CONF/duckdns.sh"
 { crontab -l 2>/dev/null | grep -v granary-bridge/duckdns.sh || true; echo "*/30 * * * * $CONF/duckdns.sh"; } | crontab -
@@ -58,10 +58,10 @@ export DuckDNS_Token="$TOKEN"
 chmod 600 "$CONF/key.pem"
 
 say "Saving settings"
-TVU="$TVU" TVP="$TVP" CONF="$CONF" python3 - <<'PY'
+TVU="$TVU" TVP="$TVP" CONF="$CONF" HOST="$HOST" python3 - <<'PY'
 import json, os
 p = os.path.join(os.environ['CONF'], 'config.json')
-json.dump({'tvh': 'http://127.0.0.1:9981', 'tvh_user': os.environ['TVU'], 'tvh_pass': os.environ['TVP'], 'port': 8443,
+json.dump({'tvh': 'http://127.0.0.1:9981', 'tvh_user': os.environ['TVU'], 'tvh_pass': os.environ['TVP'], 'port': 8443, 'host': os.environ['HOST'],
            'origins': ['https://swsyorkshire-granary.github.io'], 'hls_dir': '/tmp/granary-hls'}, open(p, 'w'), indent=1)
 os.chmod(p, 0o600)
 PY

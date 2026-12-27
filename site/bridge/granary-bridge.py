@@ -15,7 +15,7 @@ import ipaddress, json, os, re, shutil, signal, ssl, subprocess, sys, threading,
 import urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '1.0.0'
+VERSION = '1.1.0'
 CONF_DIR = os.path.expanduser(os.environ.get('GRANARY_BRIDGE_CONF', '~/.config/granary-bridge'))
 cfg = json.load(open(os.path.join(CONF_DIR, 'config.json')))
 TVH = cfg.get('tvh', 'http://127.0.0.1:9981').rstrip('/')
@@ -123,11 +123,30 @@ def housekeeping():
             log('housekeeping', ex)
 
 
+# The home's own public address: when a device in the house uses the duckdns name, the BT hub loops the
+# connection back in and it arrives looking as if it came from that address. Nobody outside can appear as it.
+_home = {'ip': None, 'at': 0}
+
+
+def home_ip():
+    if time.time() - _home['at'] > 300:
+        _home['at'] = time.time()
+        try:
+            with urllib.request.urlopen('https://api.ipify.org', timeout=5) as r:
+                _home['ip'] = r.read().decode().strip()
+        except Exception:
+            try:
+                import socket; _home['ip'] = socket.gethostbyname(cfg.get('host', '')) if cfg.get('host') else _home['ip']
+            except Exception: pass
+    return _home['ip']
+
+
 def private(ip):
     try:
         a = ipaddress.ip_address(ip.split('%')[0])
         if a.version == 6 and a.ipv4_mapped: a = a.ipv4_mapped
-        return a.is_private or a.is_loopback or a.is_link_local
+        if a.is_private or a.is_loopback or a.is_link_local: return True
+        return str(a) == home_ip()
     except ValueError:
         return False
 
