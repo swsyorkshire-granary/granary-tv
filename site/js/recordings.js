@@ -311,7 +311,9 @@
   function fail(why) { msg('⚠ Can’t play: ' + why); wake(true); }
   function wake(stay) {
     P.classList.add('awake'); clearTimeout(hideT);
-    if (!stay) hideT = setTimeout(() => { if (P && !vid().paused) P.classList.remove('awake'); }, 4500);
+    // Stay up longer while you're moving along the buttons, so Close is easy to reach on a slow TV remote
+    const onBtn = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('pb');
+    if (!stay) hideT = setTimeout(() => { if (P && !vid().paused) P.classList.remove('awake'); }, onBtn ? 12000 : 4500);
   }
   function tick() {
     const v = vid(), d = dur();
@@ -367,6 +369,10 @@
       e.preventDefault(); e.stopPropagation();
       const held = e.repeat || (scrub && scrub.last && Date.now() - scrub.last < 350);
       scrubBy(ff || k === 'ArrowRight' ? 1 : -1, !!held); scrub.last = Date.now(); return;
+    }
+    if (onBar && (k === 'ArrowDown' || k === 'ArrowUp')) {   // off the bar: Down to the buttons (Pause first), Up straight to Close
+      e.preventDefault(); e.stopPropagation(); wake();
+      const t = P.querySelector(k === 'ArrowUp' ? '.pb.close' : '.pb.pp'); if (t) t.focus(); return;
     }
     if (onBar && k === 'Enter') { e.preventDefault(); e.stopPropagation(); if (scrub) scrubDone(); else act('toggle'); return; }
     const map = { MediaPlayPause: 'toggle', MediaPlay: 'toggle', MediaPause: 'toggle', MediaRewind: 'back', MediaFastForward: 'fwd', MediaTrackNext: 'skip', MediaStop: 'close' };
